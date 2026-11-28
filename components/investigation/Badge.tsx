@@ -2,17 +2,29 @@ import { cn } from "@/lib/utils";
 
 type Props = {
   children: React.ReactNode;
-  tone?: "neutral" | "success" | "danger" | "warning" | "muted" | "simulated";
+  tone?:
+    | "neutral"
+    | "success"
+    | "danger"
+    | "warning"
+    | "muted"
+    | "simulated"
+    | "accepted"
+    | "reportable"
+    | "engine";
   className?: string;
 };
 
 const toneClass: Record<NonNullable<Props["tone"]>, string> = {
-  neutral: "bg-neutral-100 text-neutral-900 border-neutral-300 dark:bg-neutral-800 dark:text-neutral-100 dark:border-neutral-600",
-  success: "bg-emerald-50 text-emerald-900 border-emerald-400 dark:bg-emerald-950 dark:text-emerald-100",
-  danger: "bg-red-50 text-red-900 border-red-500 dark:bg-red-950 dark:text-red-100",
-  warning: "bg-amber-50 text-amber-950 border-amber-500 dark:bg-amber-950 dark:text-amber-100",
-  muted: "bg-neutral-200 text-neutral-700 border-neutral-400 dark:bg-neutral-700 dark:text-neutral-200",
-  simulated: "bg-violet-50 text-violet-950 border-violet-500 dark:bg-violet-950 dark:text-violet-100",
+  neutral: "bg-white/10 text-slate-100 border-white/20",
+  success: "bg-emerald-500/15 text-emerald-200 border-emerald-400/50",
+  accepted: "bg-emerald-500/15 text-emerald-200 border-emerald-400/50",
+  danger: "bg-red-500/15 text-red-200 border-red-400/50",
+  warning: "bg-amber-500/15 text-amber-100 border-amber-400/50",
+  muted: "bg-slate-500/20 text-slate-300 border-slate-500/40",
+  simulated: "bg-violet-500/15 text-violet-100 border-violet-400/50",
+  reportable: "bg-orange-500/15 text-orange-100 border-orange-400/50",
+  engine: "bg-slate-500/25 text-slate-200 border-slate-400/45",
 };
 
 export function Badge({ children, tone = "neutral", className }: Props) {
