@@ -3,11 +3,17 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
-import { Badge } from "@/components/investigation/Badge";
+import { AgentOrb } from "@/components/agents/AgentOrb";
+import { CountUp } from "@/components/motion/CountUp";
+import { fleetUnitsForReleases } from "@/lib/shared/fleet-display";
+import { hasReportableRelease } from "@/lib/shared/investigation-view";
+import {
+  releaseShortLabel,
+  sentenceReportSection,
+} from "@/lib/shared/room-view";
 import { filterReplayPayload } from "@/lib/shared/replay-filter";
 import type { ReplayRecording } from "@/lib/shared/replay-types";
-import { hasReportableRelease } from "@/lib/shared/investigation-view";
-import type { ApiEventsPayload, ReportView } from "@/lib/shared/ui-types";
+import type { ApiEventsPayload, ClaimView, ReportView } from "@/lib/shared/ui-types";
 
 type Tab = "early_warning" | "notification" | "user_advisory" | "csaf";
 
@@ -18,8 +24,8 @@ type Props =
 export function ReportsWorkspace(props: Props) {
   const [data, setData] = useState<ApiEventsPayload | null>(null);
   const [recording, setRecording] = useState<ReplayRecording | null>(null);
-  const [tab, setTab] = useState<Tab>("user_advisory");
-  const [hoverSentence, setHoverSentence] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("early_warning");
+  const [selectedSentence, setSelectedSentence] = useState<string | null>(null);
   const [approver, setApprover] = useState("");
   const [approveMsg, setApproveMsg] = useState<string | null>(null);
 
@@ -40,11 +46,7 @@ export function ReportsWorkspace(props: Props) {
         const through = props.through ?? rec.events.length;
         const played = rec.events.slice(0, through);
         setData(
-          filterReplayPayload(
-            played,
-            rec.snapshot,
-            through >= rec.events.length,
-          ),
+          filterReplayPayload(played, rec.snapshot, through >= rec.events.length),
         );
       })
       .catch(() => undefined);
@@ -63,30 +65,42 @@ export function ReportsWorkspace(props: Props) {
     return m;
   }, [data?.reports]);
 
-  const highlightedClaimIds = useMemo(() => {
-    if (!hoverSentence || !data) return new Set<string>();
-    for (const r of data.reports) {
-      const s = r.sentences.find((x) => x.id === hoverSentence);
-      if (s) return new Set(s.claimIds);
-    }
-    return new Set<string>();
-  }, [hoverSentence, data]);
-
-  const highlightedEvidence = useMemo(() => {
-    if (!data) return new Set<string>();
-    const ids = new Set<string>();
-    for (const c of data.claims) {
-      if (highlightedClaimIds.has(c.id)) {
-        for (const e of c.evidenceIds) ids.add(e);
-      }
-    }
-    return ids;
-  }, [data, highlightedClaimIds]);
-
-  if (!data) return <p className="p-8">Loading reports…</p>;
-
   const activeReport =
     tab === "csaf" ? null : (reportByKind.get(tab) ?? null);
+
+  const selected = useMemo(() => {
+    if (!selectedSentence || !activeReport) return null;
+    return activeReport.sentences.find((s) => s.id === selectedSentence) ?? null;
+  }, [selectedSentence, activeReport]);
+
+  const proofClaims = useMemo(() => {
+    if (!selected || !data) return [] as ClaimView[];
+    return selected.claimIds
+      .map((id) => data.claims.find((c) => c.id === id))
+      .filter(Boolean) as ClaimView[];
+  }, [selected, data]);
+
+  const proofEvidence = useMemo(() => {
+    if (!data) return [];
+    const ids = new Set<string>();
+    for (const c of proofClaims) {
+      for (const e of c.evidenceIds) ids.add(e);
+    }
+    return data.evidence.filter((e) => ids.has(e.id));
+  }, [data, proofClaims]);
+
+  if (!data) {
+    return (
+      <p className="cz-room p-10 text-cz-secondary">Loading reports…</p>
+    );
+  }
+
+  const reportableReleases = data.decisions
+    .filter((d) => d.decision === "REPORTABLE_CANDIDATE")
+    .map((d) => d.releaseId);
+  const primaryRelease = reportableReleases[0];
+  const fleetTotal = fleetUnitsForReleases(data.evidence, reportableReleases);
+  const clocks = data.run.clocks;
 
   const approve = async () => {
     if (!activeReport) return;
@@ -110,155 +124,314 @@ export function ReportsWorkspace(props: Props) {
     setApproveMsg(res.ok ? "Approved" : "Approve failed");
   };
 
-  const exports = recording?.exports;
+  const grouped = groupSentences(activeReport, data.claims);
 
   return (
-    <main className="mx-auto min-w-0 max-w-3xl overflow-x-hidden px-4 py-8">
-      <Link
-        href={roomHref}
-        className="text-sm text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600"
-      >
-        ← Investigation room
-      </Link>
-      <h1 className="mt-4 text-2xl font-bold">CRA report drafts</h1>
-      <p className="text-sm text-neutral-600">
-        {data.cve} · Scenario {data.scenario}
-      </p>
-      {isReplay && (
-        <p className="mt-2 text-sm text-neutral-600">
-          Replay mode — approvals and downloads use the recorded snapshot only.
-        </p>
-      )}
+    <div className="cz-room min-h-screen">
+      <header className="border-b border-[#161C28]">
+        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-4 px-7 py-3.5">
+          <Link href={roomHref} className="cz-link text-sm">
+            ← Investigation
+          </Link>
+          <span className="text-[#2A3446]" aria-hidden>
+            /
+          </span>
+          <span className="font-display text-[17px] font-semibold">
+            Regulatory drafts
+          </span>
+          <span className="cz-chip">{data.cve}</span>
+          <span className="grow" />
+          <span className="cz-chip border-[rgba(61,220,151,.35)] bg-[rgba(61,220,151,.08)] text-cz-verified">
+            claims cited in drafts
+          </span>
+        </div>
+      </header>
 
-      <div
-        className="mt-6 flex flex-wrap gap-2"
-        role="tablist"
-        aria-label="Report kinds"
-      >
-        {(
-          [
-            ["early_warning", "Early warning"],
-            ["notification", "Notification"],
-            ["user_advisory", "User advisory"],
-            ["csaf", "CSAF VEX JSON"],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className={`rounded border px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-blue-600 ${
-              tab === id ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40" : ""
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="relative mt-6 min-h-[200px] rounded-lg border p-4">
-        {tab !== "csaf" && !reportable && (tab === "early_warning" || tab === "notification") && (
-          <p className="text-neutral-700 dark:text-neutral-300">
-            Not required — no actively exploited vulnerability in the portfolio.
-          </p>
-        )}
-
-        {tab === "csaf" && (
-          <CsafTab
-            liveRunId={props.variant === "live" ? props.runId : undefined}
-            exportJson={exports?.csaf}
+      <main className="mx-auto flex max-w-[1440px] flex-col gap-5 px-7 py-6">
+        <section
+          aria-label="What you are filing"
+          className="cz-panel-room grid sm:grid-cols-2 lg:grid-cols-4"
+        >
+          <Kpi
+            eyebrow="Affected release"
+            value={primaryRelease ? releaseShortLabel(primaryRelease) : "—"}
+            sub={`${reportableReleases.length} of ${data.matrix.length} releases`}
           />
-        )}
+          <Kpi
+            eyebrow="Units in the EU"
+            value={
+              fleetTotal > 0 ? (
+                <CountUp value={fleetTotal} decimals={0} />
+              ) : (
+                "—"
+              )
+            }
+            sub="SIMULATED fleet evidence"
+          />
+          <Kpi
+            eyebrow="Exploitation"
+            value="Known"
+            valueClass="text-[#FFB08F]"
+            sub="KEV · SIMULATED where labelled"
+          />
+          <Kpi
+            eyebrow="Early warning due"
+            value={
+              clocks
+                ? new Date(clocks.deadlines.earlyWarningDue)
+                    .toISOString()
+                    .slice(11, 19)
+                : "—"
+            }
+            sub={
+              clocks
+                ? new Date(clocks.deadlines.earlyWarningDue)
+                    .toISOString()
+                    .slice(0, 10)
+                : "Clock not started"
+            }
+            glow
+          />
+        </section>
 
-        {activeReport && (reportable || tab === "user_advisory") && (
-          <>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
+          <section className="cz-panel-room relative overflow-hidden">
+            <div
+              role="tablist"
+              aria-label="Report kind"
+              className="flex flex-wrap gap-1.5 border-b border-[#1A2130] p-3"
+            >
+              {(
+                [
+                  ["early_warning", "Early warning"],
+                  ["notification", "Notification"],
+                  ["user_advisory", "User advisory"],
+                  ["csaf", "CSAF VEX"],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  className={`h-10 rounded-[10px] border px-4 text-sm font-medium ${
+                    tab === id
+                      ? "border-[#2A3446] bg-white/[0.06] text-white"
+                      : "border-transparent text-cz-secondary"
+                  }`}
+                  onClick={() => setTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
             <p
-              className="pointer-events-none absolute inset-0 flex items-center justify-center text-6xl font-bold text-neutral-200 dark:text-neutral-800"
+              className="pointer-events-none absolute left-1/2 top-72 -translate-x-1/2 rotate-[-14deg] font-display text-[100px] font-bold tracking-widest text-white/[0.025] sm:text-[140px]"
               aria-hidden
             >
               DRAFT
             </p>
-            <ul className="relative space-y-3">
-              {activeReport.sentences.map((s) => (
-                <li
-                  key={s.id}
-                  onMouseEnter={() => setHoverSentence(s.id)}
-                  onMouseLeave={() => setHoverSentence(null)}
-                  onFocus={() => setHoverSentence(s.id)}
-                  onBlur={() => setHoverSentence(null)}
-                  className="rounded border border-transparent px-2 py-1 focus-within:border-blue-500"
-                  tabIndex={0}
+
+            {tab === "csaf" ? (
+              <div className="p-5">
+                <CsafTab
+                  liveRunId={props.variant === "live" ? props.runId : undefined}
+                  exportJson={recording?.exports?.csaf}
+                />
+              </div>
+            ) : !reportable && (tab === "early_warning" || tab === "notification") ? (
+              <p className="p-6 text-cz-secondary">
+                Not required — no actively exploited vulnerability in the portfolio.
+              </p>
+            ) : activeReport ? (
+              <div className="relative space-y-6 p-6">
+                {(["finding", "exploitation", "impact"] as const).map((sec) => (
+                  <div key={sec} className="flex flex-col gap-2">
+                    <span className="cz-eyebrow">
+                      {sec === "finding"
+                        ? "Finding"
+                        : sec === "exploitation"
+                          ? "Exploitation"
+                          : "Impact & action"}
+                    </span>
+                    {grouped[sec].map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`sent flex w-full gap-3.5 rounded-xl border border-transparent p-3 text-left hover:bg-white/[0.03] ${
+                          selectedSentence === s.id
+                            ? "border-[rgba(122,162,255,.4)] bg-[rgba(122,162,255,.07)]"
+                            : ""
+                        }`}
+                        onClick={() => setSelectedSentence(s.id)}
+                      >
+                        <ProofDots count={s.claimIds.length} />
+                        <span className="text-base leading-relaxed">{s.text}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="p-6">No draft for this tab yet.</p>
+            )}
+          </section>
+
+          <aside className="flex flex-col gap-5">
+            <section className="cz-panel-room flex flex-col p-5">
+              <span className="cz-eyebrow mb-3.5">Proof for the selected sentence</span>
+              {selected ? (
+                <>
+                  <div className="rounded-xl border border-[rgba(122,162,255,.45)] bg-[rgba(10,14,22,.7)] p-3.5">
+                    <span className="text-xs text-cz-muted">Sentence</span>
+                    <p className="text-sm">{selected.text}</p>
+                  </div>
+                  <div className="mx-6 h-[22px] w-0.5 bg-gradient-to-b from-cz-agent to-[#2A3446]" />
+                  {proofClaims.map((c) => (
+                    <div key={c.id}>
+                      <div className="rounded-xl border border-[#1F2737] bg-[rgba(10,14,22,.7)] p-3.5">
+                        <span className="cz-chip mr-2">{c.id}</span>
+                        <span className="cz-chip border-[rgba(255,122,69,.5)] text-[#FFB08F]">
+                          {c.type}
+                        </span>
+                        {c.status === "accepted" && (
+                          <span className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-[rgba(61,220,151,.4)] bg-[rgba(61,220,151,.1)] px-3 py-1.5 text-[13px] font-semibold tracking-wide text-cz-verified">
+                            ✓ Verified by Auditor
+                          </span>
+                        )}
+                        <p className="mt-2 text-sm text-cz-secondary">{c.statement}</p>
+                      </div>
+                      <div className="mx-6 h-[22px] w-0.5 bg-gradient-to-b from-cz-agent to-[#2A3446]" />
+                    </div>
+                  ))}
+                  {proofEvidence.length > 0 && (
+                    <div className="rounded-xl border border-[#1F2737] bg-[#05070C] p-3.5">
+                      <span className="text-xs text-cz-muted">Quoted evidence</span>
+                      <pre className="mt-2 whitespace-pre-wrap font-mono text-xs leading-relaxed text-cz-text">
+                        {proofEvidence[0]?.excerpt.slice(0, 600)}
+                      </pre>
+                      <span className="mt-2 block font-mono text-xs text-cz-agent">
+                        {proofEvidence.map((e) => e.id).join(" · ")}
+                      </span>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <p className="text-sm text-cz-muted">
+                  Select a sentence to see its proof chain.
+                </p>
+              )}
+            </section>
+
+            <section className="cz-panel-room flex flex-col gap-3 bg-[radial-gradient(90%_60%_at_20%_0%,rgba(235,221,189,.07),rgba(17,22,33,.72)_60%)] p-5">
+              <div className="flex items-center gap-3.5">
+                <AgentOrb agent="human" size="sm" state="working" showHalo />
+                <div>
+                  <strong className="font-display text-base text-cz-ivory">
+                    Human approval
+                  </strong>
+                  <p className="text-sm text-cz-muted">
+                    Nothing is filed until you sign.
+                  </p>
+                </div>
+              </div>
+              {activeReport && (
+                <form
+                  className="flex flex-col gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void approve();
+                  }}
                 >
-                  {s.text}
-                  <span className="mt-1 block text-xs text-neutral-500">
-                    Claims: {s.claimIds.join(", ")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        {tab !== "csaf" && !activeReport && (reportable || tab === "user_advisory") && (
-          <p>No draft for this tab yet.</p>
-        )}
-      </div>
-
-      {(highlightedClaimIds.size > 0 || highlightedEvidence.size > 0) && (
-        <aside className="mt-4 rounded border p-3 text-sm" aria-live="polite">
-          <p className="font-medium">Highlighted citations</p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {[...highlightedClaimIds].map((id) => (
-              <Badge key={id}>{id}</Badge>
-            ))}
-            {[...highlightedEvidence].map((id) => (
-              <Badge key={id} tone="warning">
-                {id}
-              </Badge>
-            ))}
-          </div>
-        </aside>
-      )}
-
-      {activeReport && (
-        <form
-          className="mt-6 flex flex-wrap gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void approve();
-          }}
-        >
-          <label className="sr-only" htmlFor="approver">
-            Approver name
-          </label>
-          <input
-            id="approver"
-            required
-            minLength={2}
-            maxLength={60}
-            value={approver}
-            onChange={(e) => setApprover(e.target.value)}
-            placeholder="Approver name"
-            className="rounded border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-blue-600"
-          />
-          <button
-            type="submit"
-            className="rounded bg-neutral-900 px-3 py-1 text-sm text-white focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-neutral-100 dark:text-neutral-900"
-          >
-            Approve draft
-          </button>
-          {approveMsg && <span role="status">{approveMsg}</span>}
-        </form>
-      )}
-
-      <DownloadLinks
-        liveRunId={props.variant === "live" ? props.runId : undefined}
-        exports={exports}
-      />
-    </main>
+                  <label htmlFor="approver" className="text-sm text-cz-secondary">
+                    Approve as
+                  </label>
+                  <input
+                    id="approver"
+                    required
+                    minLength={2}
+                    maxLength={60}
+                    value={approver}
+                    onChange={(e) => setApprover(e.target.value)}
+                    placeholder="Your name"
+                    className="h-11 rounded-[10px] border border-[#2A3446] bg-[#05070C] px-3.5 text-cz-text"
+                  />
+                  <button
+                    type="submit"
+                    className="h-11 rounded-[10px] border border-cz-ember bg-cz-ember font-semibold text-[#140804]"
+                  >
+                    Approve {tab.replace(/_/g, " ")}
+                  </button>
+                  {approveMsg && (
+                    <span className="text-sm text-cz-verified" role="status">
+                      {approveMsg}
+                    </span>
+                  )}
+                </form>
+              )}
+              <DownloadLinks
+                liveRunId={props.variant === "live" ? props.runId : undefined}
+                exports={recording?.exports}
+              />
+            </section>
+          </aside>
+        </div>
+      </main>
+    </div>
   );
+}
+
+function Kpi({
+  eyebrow,
+  value,
+  sub,
+  valueClass,
+  glow,
+}: {
+  eyebrow: string;
+  value: React.ReactNode;
+  sub: string;
+  valueClass?: string;
+  glow?: boolean;
+}) {
+  return (
+    <div
+      className={`flex flex-col gap-1.5 border-[#1A2130] p-5 sm:border-r last:border-r-0 ${glow ? "bg-[radial-gradient(100%_120%_at_50%_0%,rgba(255,122,69,.14),transparent_70%)]" : ""}`}
+    >
+      <span className="cz-eyebrow">{eyebrow}</span>
+      <span className={`font-display text-[26px] font-semibold tracking-tight ${valueClass ?? ""}`}>
+        {value}
+      </span>
+      <span className="text-sm text-cz-secondary">{sub}</span>
+    </div>
+  );
+}
+
+function ProofDots({ count }: { count: number }) {
+  return (
+    <span className="flex gap-0.5 pt-2" aria-label={`${count} cited claims`}>
+      {Array.from({ length: Math.max(1, count) }).map((_, i) => (
+        <span key={i} className="h-1.5 w-1.5 rounded-full bg-cz-verified" />
+      ))}
+    </span>
+  );
+}
+
+function groupSentences(
+  report: ReportView | null,
+  claims: ClaimView[],
+): Record<"finding" | "exploitation" | "impact", ReportView["sentences"]> {
+  const out = {
+    finding: [] as ReportView["sentences"],
+    exploitation: [] as ReportView["sentences"],
+    impact: [] as ReportView["sentences"],
+  };
+  if (!report) return out;
+  for (const s of report.sentences) {
+    const sec = sentenceReportSection(s.claimIds, claims);
+    out[sec].push(s);
+  }
+  return out;
 }
 
 function downloadBlob(filename: string, data: unknown) {
@@ -282,40 +455,40 @@ function DownloadLinks({
 }) {
   if (liveRunId) {
     return (
-      <div className="mt-8 flex flex-wrap gap-3 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         <a
           href={`/api/runs/${liveRunId}/export?type=csaf`}
-          className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="cz-ctl flex-1 text-center no-underline"
           download
         >
-          Download CSAF export
+          CSAF VEX
         </a>
         <a
           href={`/api/runs/${liveRunId}/export?type=evidence-pack`}
-          className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="cz-ctl flex-1 text-center no-underline"
           download
         >
-          Download evidence pack
+          Evidence pack
         </a>
       </div>
     );
   }
   if (!exports) return null;
   return (
-    <div className="mt-8 flex flex-wrap gap-3 text-sm">
+    <div className="flex flex-wrap gap-2 text-sm">
       <button
         type="button"
-        className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+        className="cz-ctl flex-1"
         onClick={() => downloadBlob("csaf.json", exports.csaf)}
       >
-        Download CSAF export
+        CSAF VEX
       </button>
       <button
         type="button"
-        className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+        className="cz-ctl flex-1"
         onClick={() => downloadBlob("evidence-pack.json", exports.evidencePack)}
       >
-        Download evidence pack
+        Evidence pack
       </button>
     </div>
   );
@@ -340,7 +513,7 @@ function CsafTab({
       ? JSON.stringify(exportJson, null, 2)
       : fetched;
   return (
-    <pre className="max-h-96 overflow-auto text-xs">
+    <pre className="max-h-96 overflow-auto font-mono text-xs text-cz-text">
       {json ?? "Loading…"}
     </pre>
   );
