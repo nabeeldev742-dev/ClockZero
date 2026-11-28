@@ -1,5 +1,11 @@
 # ClockZero — Progress
 
+## Phase R2 — repo engine + API (29 Nov 2026)
+
+- `runs.config` + `repo_files`; repo `POST /api/runs` with intake, cache, early exit, per-run cap, code/sbom tools for snapshots.
+- Demo scenarios regression gate: **153 tests** green (unchanged demo integration tests).
+- Report: `docs/phase-reports/phase-r2.md`.
+
 ## Phase R1 — repo intake modules (29 Nov 2026)
 
 - Added `lib/tools/repo/` (github, tar, filter, manifests, depsdev, purl, portfolio, intake) — public GitHub URL → extracted sources, direct deps, deps.dev transitive components, default portfolio.
