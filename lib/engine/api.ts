@@ -4,10 +4,14 @@ import { createDrizzleRunRepository } from "@/lib/infra/db/repositories";
 import { hashClientIp, incrementLiveRun, liveRunAllowed } from "@/lib/infra/ratelimit";
 import { liveModeOn } from "./spend";
 
+import { compute as computeClocks } from "@/lib/domain/clock";
+
 import { assertScenario } from "./assert-scenario";
 import { csafFromSnapshot } from "./csaf-export";
 import { createInvestigationRun } from "./create-run";
+import { latestReports } from "./reports";
 import { executeRunStep } from "./step";
+import type { RunSnapshot } from "./types";
 
 const ORG = "nordwerk";
 
@@ -62,6 +66,35 @@ export async function apiRunStep(runId: string) {
   };
 }
 
+function matrixCells(snap: RunSnapshot) {
+  const releases = [
+    "nw-gateway@3.1",
+    "nw-gateway@3.2",
+    "nw-servicetool@1.4",
+    "nw-servicetool@1.5",
+    "nw-portal@2.0",
+    "nw-portal@2.1",
+  ];
+  return releases.map((releaseId) => {
+    const decision = snap.decisions.find((d) => d.releaseId === releaseId);
+    const exposure = snap.claims.find(
+      (c) =>
+        c.releaseId === releaseId &&
+        c.type === "EXPOSURE" &&
+        c.status === "accepted",
+    );
+    const productId = releaseId.split("@")[0] ?? releaseId;
+    return {
+      releaseId,
+      productId,
+      vex: exposure?.vex ?? null,
+      decision: decision?.decision ?? null,
+      rationale: decision?.rationale ?? null,
+      severeIncidentFlag: decision?.severeIncidentFlag ?? false,
+    };
+  });
+}
+
 export async function apiEvents(runId: string, after = 0) {
   const repo = getRunRepository();
   const snap = await repo.getSnapshot(runId);
@@ -69,16 +102,34 @@ export async function apiEvents(runId: string, after = 0) {
     return { error: { code: "not_found", message: "Run not found" }, status: 404 as const };
   }
   const events = snap.events.filter((e) => e.seq > after);
+  const clocks =
+    snap.run.awarenessAt
+      ? {
+          awarenessAt: snap.run.awarenessAt,
+          fixAvailableAt: snap.run.fixAvailableAt,
+          deadlines: computeClocks(
+            snap.run.awarenessAt,
+            snap.run.fixAvailableAt ?? undefined,
+          ),
+        }
+      : null;
   return {
     events,
     run: {
       status: snap.run.status,
-      clocks:
-        snap.run.awarenessAt
-          ? { awarenessAt: snap.run.awarenessAt, fixAvailableAt: snap.run.fixAvailableAt }
-          : null,
+      clocks,
       spendUsd: snap.run.spendUsd,
     },
+    claims: snap.claims,
+    evidence: snap.evidence,
+    verdicts: snap.verdicts,
+    decisions: snap.decisions,
+    reports: latestReports(snap),
+    plan: snap.run.plan,
+    cve: snap.run.cve,
+    scenario: snap.run.scenario,
+    mode: snap.run.mode,
+    matrix: matrixCells(snap),
     status: 200 as const,
   };
 }

@@ -33,5 +33,15 @@ export async function GET(
   return NextResponse.json({
     events: result.events,
     run: result.run,
+    claims: result.claims,
+    evidence: result.evidence,
+    verdicts: result.verdicts,
+    decisions: result.decisions,
+    reports: result.reports,
+    plan: result.plan,
+    cve: result.cve,
+    scenario: result.scenario,
+    mode: result.mode,
+    matrix: result.matrix,
   });
 }
