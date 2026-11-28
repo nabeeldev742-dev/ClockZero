@@ -14,6 +14,7 @@ type Props = {
   evidence: EvidenceView[];
   focusId: string | null;
   releaseFilter: string | null;
+  highlightLines?: [number, number] | null;
   onClose: () => void;
 };
 
@@ -24,6 +25,7 @@ export function EvidenceDrawer({
   evidence,
   focusId,
   releaseFilter,
+  highlightLines,
   onClose,
 }: Props) {
   const panelRef = useRef<HTMLElement>(null);
@@ -56,7 +58,7 @@ export function EvidenceDrawer({
   return (
     <aside
       ref={panelRef}
-      className="glass-panel fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-white/15 p-cz-4 shadow-2xl"
+      className="cz-glass fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-white/15 p-5 shadow-2xl"
       aria-label="Evidence drawer"
     >
       <div className="flex items-center justify-between gap-2">
@@ -76,14 +78,27 @@ export function EvidenceDrawer({
       )}
       <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto overflow-x-hidden">
         {list.map((ev) => (
-          <EvidenceItem key={ev.id} ev={ev} focused={ev.id === focusId} />
+          <EvidenceItem
+            key={ev.id}
+            ev={ev}
+            focused={ev.id === focusId}
+            highlightLines={ev.id === focusId ? highlightLines : null}
+          />
         ))}
       </ul>
     </aside>
   );
 }
 
-function EvidenceItem({ ev, focused }: { ev: EvidenceView; focused: boolean }) {
+function EvidenceItem({
+  ev,
+  focused,
+  highlightLines,
+}: {
+  ev: EvidenceView;
+  focused: boolean;
+  highlightLines?: [number, number] | null;
+}) {
   const unavailable =
     ev.excerpt.toLowerCase().includes("unavailable") ||
     String((ev.source as { name?: string }).name ?? "").includes("unavailable");
@@ -104,7 +119,11 @@ function EvidenceItem({ ev, focused }: { ev: EvidenceView; focused: boolean }) {
       </div>
       <EvidenceSource source={ev.source} />
       <EvidenceLocation location={ev.location} kind={ev.kind} />
-      <ExcerptBlock kind={ev.kind} excerpt={ev.excerpt} />
+      <ExcerptBlock
+        kind={ev.kind}
+        excerpt={ev.excerpt}
+        highlightLines={highlightLines ?? undefined}
+      />
       {ev.sha256 && (
         <p className="mt-2 break-all font-mono text-[10px] text-slate-500">
           sha256: {ev.sha256}
@@ -157,7 +176,15 @@ function EvidenceLocation({
   );
 }
 
-function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
+function ExcerptBlock({
+  kind,
+  excerpt,
+  highlightLines,
+}: {
+  kind: string;
+  excerpt: string;
+  highlightLines?: [number, number];
+}) {
   const [open, setOpen] = useState(false);
   const isCode = kind === "CODE";
   const long = excerpt.length > COLLAPSE_CHARS;
@@ -166,11 +193,13 @@ function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
   return (
     <div className="mt-2 min-w-0">
       <pre
-        className={`max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded border border-white/10 bg-black/30 p-2 text-xs text-slate-200 ${
+        className={`max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded border border-[#1A2130] bg-[#05070C] p-2 text-xs text-cz-text ${
           isCode ? "font-mono leading-relaxed" : "font-sans"
         }`}
       >
-        {show}
+        {isCode && highlightLines
+          ? highlightExcerpt(show, highlightLines)
+          : show}
       </pre>
       {long && (
         <button
@@ -183,4 +212,21 @@ function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
       )}
     </div>
   );
+}
+
+function highlightExcerpt(text: string, [from, to]: [number, number]) {
+  const lines = text.split("\n");
+  return lines.map((line, i) => {
+    const n = i + 1;
+    const hit = n >= from && n <= to;
+    return (
+      <span
+        key={i}
+        className={hit ? "bg-[rgba(255,122,69,.22)] text-cz-text" : undefined}
+      >
+        {line}
+        {"\n"}
+      </span>
+    );
+  });
 }

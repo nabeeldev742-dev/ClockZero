@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -9,9 +8,12 @@ import {
 } from "@/lib/shared/replay-filter";
 import type { ReplayRecording } from "@/lib/shared/replay-types";
 
-import { InvestigationView } from "./InvestigationView";
+import {
+  REPLAY_SPEEDS,
+  ReplayControls,
+} from "@/components/room/ReplayControls";
 
-const SPEEDS = [1, 2, 4] as const;
+import { InvestigationView } from "./InvestigationView";
 
 export function ReplayPlayer({
   scenario,
@@ -21,7 +23,7 @@ export function ReplayPlayer({
   recording: ReplayRecording;
 }) {
   const [index, setIndex] = useState(-1);
-  const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
+  const [speed, setSpeed] = useState<(typeof REPLAY_SPEEDS)[number]>(1);
   const [playing, setPlaying] = useState(true);
   const [pausedUntil, setPausedUntil] = useState<number | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -87,14 +89,6 @@ export function ReplayPlayer({
 
   return (
   <>
-    <p className="mx-auto max-w-7xl min-w-0 overflow-x-hidden px-cz-4 pt-4 text-sm text-slate-400">
-      <Link href="/" className="text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400">
-        ← Landing
-      </Link>
-      {" · "}
-      Replay — no API calls. Waiting time between steps is shortened. Confirm and
-      approve actions below are stored only in this browser.
-    </p>
     <InvestigationView
       data={data}
       runId={recording.sourceRunId}
@@ -115,76 +109,5 @@ export function ReplayPlayer({
       }
     />
   </>
-  );
-}
-
-function ReplayControls({
-  playing,
-  complete,
-  speed,
-  onSpeed,
-  onToggle,
-  onReset,
-  onSkip,
-  pausedUntil,
-  onPauseChange,
-}: {
-  playing: boolean;
-  complete: boolean;
-  speed: number;
-  onSpeed: (s: (typeof SPEEDS)[number]) => void;
-  onToggle: () => void;
-  onReset: () => void;
-  onSkip: () => void;
-  pausedUntil: number | null;
-  onPauseChange: (n: number | null) => void;
-}) {
-  return (
-    <div
-      className="flex flex-wrap items-center gap-2 rounded border px-2 py-1 text-sm"
-      aria-label="Replay transport"
-      onMouseEnter={() => onPauseChange(Date.now() + 60_000)}
-      onMouseLeave={() => onPauseChange(null)}
-    >
-      <button
-        type="button"
-        onClick={onToggle}
-        disabled={complete}
-        className="rounded border px-2 py-0.5 focus-visible:ring-2 focus-visible:ring-blue-600"
-      >
-        {playing ? "Pause" : "Play"}
-      </button>
-      <button
-        type="button"
-        onClick={onReset}
-        className="rounded border px-2 py-0.5 focus-visible:ring-2 focus-visible:ring-blue-600"
-      >
-        Restart
-      </button>
-      <button
-        type="button"
-        onClick={onSkip}
-        className="rounded border px-2 py-0.5 focus-visible:ring-2 focus-visible:ring-blue-600"
-      >
-        Skip to end
-      </button>
-      {SPEEDS.map((s) => (
-        <button
-          key={s}
-          type="button"
-          onClick={() => onSpeed(s)}
-          aria-pressed={speed === s}
-          className={`rounded border px-2 py-0.5 focus-visible:ring-2 focus-visible:ring-blue-600 ${
-            speed === s ? "bg-neutral-200 dark:bg-neutral-700" : ""
-          }`}
-        >
-          {s}×
-        </button>
-      ))}
-      {pausedUntil !== null && (
-        <span className="text-xs text-neutral-500">Timeline paused (hover)</span>
-      )}
-      {complete && <span className="text-xs text-emerald-700">Replay complete</span>}
-    </div>
   );
 }
