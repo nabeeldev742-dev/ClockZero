@@ -1,4 +1,6 @@
 import type { ChainEvent } from "@/lib/shared/events";
+
+import type { ScenarioConfig } from "./scenario-types";
 import type {
   AuditVerdict,
   ClaimDraft,
@@ -22,6 +24,8 @@ export type RunStatus =
 export type StoredPlanStep = PlanStep & {
   id: string;
   status: "pending" | "done" | "skipped";
+  /** Failed attempts; after MAX_STEP_FAILURES the step is skipped instead of retried forever. */
+  failures?: number;
 };
 
 export type ClaimRow = ClaimDraft & {
@@ -67,6 +71,7 @@ export type RunRow = {
   orgId: string;
   scenario: string;
   cve: string;
+  config: ScenarioConfig | null;
   mode: RunMode;
   status: RunStatus;
   awarenessAt: string | null;
@@ -105,7 +110,11 @@ export type PersistStepPayload = {
   runPatch: Partial<RunRow>;
   newEvidence: EvidenceRow[];
   newClaims: ClaimRow[];
-  claimPatches: { id: string; status: ClaimRow["status"]; supersededBy?: string }[];
+  claimPatches: {
+    id: string;
+    status: ClaimRow["status"];
+    supersededBy?: string;
+  }[];
   newVerdicts: VerdictRow[];
   newDecisions: DecisionRow[];
   newReports: ReportRow[];

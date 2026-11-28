@@ -14,12 +14,33 @@ import type {
 
 export class MemoryRunRepository implements RunRepository {
   private runs = new Map<string, RunRow>();
+  private byRepoCache = new Map<string, string>();
   private events = new Map<string, ChainEvent[]>();
   private evidence = new Map<string, Map<string, RunSnapshot["evidence"][0]>>();
   private claims = new Map<string, RunSnapshot["claims"]>();
   private verdicts = new Map<string, RunSnapshot["verdicts"]>();
   private decisions = new Map<string, RunSnapshot["decisions"]>();
   private reports = new Map<string, RunSnapshot["reports"]>();
+
+  async findRecentRepoRun(input: {
+    repoKey: string;
+    sha: string;
+    cve: string;
+    withinHours: number;
+  }): Promise<RunRow | null> {
+    const key = `${input.repoKey}@${input.sha}:${input.cve}`;
+    const runId = this.byRepoCache.get(key);
+    if (!runId) return null;
+    const run = this.runs.get(runId);
+    if (!run) return null;
+  if (
+      run.status !== "awaiting_approval" &&
+      run.status !== "completed"
+    ) {
+      return null;
+    }
+    return structuredClone(run);
+  }
 
   async createRun(input: CreateRunInput): Promise<RunRow> {
     const id = randomUUID();
@@ -39,8 +60,13 @@ export class MemoryRunRepository implements RunRepository {
       spendUsd: 0,
       lockUntil: null,
       investigatorDone: {},
+      config: input.config ?? null,
     };
     this.runs.set(id, run);
+    if (input.config?.repo) {
+      const key = `${input.config.repo.owner}/${input.config.repo.repo}@${input.config.repo.sha}:${input.cve}`;
+      this.byRepoCache.set(key, id);
+    }
     this.events.set(id, []);
     this.evidence.set(id, new Map());
     this.claims.set(id, []);

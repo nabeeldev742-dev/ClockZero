@@ -12,6 +12,7 @@ export async function createInvestigationRun(
     scenario: scenario.id,
     cve: scenario.cve,
     mode: input.mode,
+    config: null,
   });
 
   await repo.persistStep({
