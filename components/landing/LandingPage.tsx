@@ -9,6 +9,10 @@ type Health = { liveMode?: boolean };
 export function LandingPage() {
   const router = useRouter();
   const [health, setHealth] = useState<Health | null>(null);
+  const [replays, setReplays] = useState<{ log4shell: boolean; noFalseAlarm: boolean }>({
+    log4shell: false,
+    noFalseAlarm: false,
+  });
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveMsg, setLiveMsg] = useState<string | null>(null);
 
@@ -17,6 +21,10 @@ export function LandingPage() {
       .then((r) => r.json())
       .then((h: Health) => setHealth(h))
       .catch(() => setHealth({ liveMode: false }));
+    void Promise.all([
+      fetch("/api/replays/log4shell").then((r) => r.ok),
+      fetch("/api/replays/no-false-alarm").then((r) => r.ok),
+    ]).then(([a, b]) => setReplays({ log4shell: a, noFalseAlarm: b }));
   }, []);
 
   const startLive = async () => {
@@ -58,9 +66,14 @@ export function LandingPage() {
         <ReplayButton
           primary
           label="Run the Log4Shell drill"
-          hint="Replay recording ships in the next phase (4b)."
+          href="/replay/log4shell"
+          ready={replays.log4shell}
         />
-        <ReplayButton label="Run a non-exploited alert" hint="Scenario B replay (coming soon)." />
+        <ReplayButton
+          label="Run a non-exploited alert"
+          href="/replay/no-false-alarm"
+          ready={replays.noFalseAlarm}
+        />
         <button
           type="button"
           disabled={liveOff || liveBusy}
@@ -109,19 +122,40 @@ export function LandingPage() {
 
 function ReplayButton({
   label,
-  hint,
+  href,
+  ready,
   primary,
 }: {
   label: string;
-  hint: string;
+  href: string;
+  ready: boolean;
   primary?: boolean;
 }) {
+  const hint = ready
+    ? "Recorded replay — no API spend"
+    : "Recording coming soon — run scripts/record-replay.ts after a finished live run.";
+
+  if (ready) {
+    return (
+      <Link
+        href={href}
+        className={`rounded-lg border px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-blue-600 ${
+          primary
+            ? "border-blue-700 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/50"
+            : "border-neutral-300 dark:border-neutral-600"
+        }`}
+      >
+        {label}
+        <span className="mt-1 block text-sm text-neutral-600 dark:text-neutral-400">
+          {hint}
+        </span>
+      </Link>
+    );
+  }
+
   return (
-    <button
-      type="button"
-      disabled
-      title={hint}
-      className={`rounded-lg border px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-blue-600 disabled:opacity-70 ${
+    <div
+      className={`rounded-lg border px-4 py-3 text-left opacity-80 ${
         primary
           ? "border-blue-700 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/50"
           : "border-neutral-300 dark:border-neutral-600"
@@ -129,9 +163,12 @@ function ReplayButton({
       aria-describedby="replay-hint"
     >
       {label}
-      <span className="mt-1 block text-sm text-neutral-600 dark:text-neutral-400">
+      <span
+        id="replay-hint"
+        className="mt-1 block text-sm text-neutral-600 dark:text-neutral-400"
+      >
         {hint}
       </span>
-    </button>
+    </div>
   );
 }

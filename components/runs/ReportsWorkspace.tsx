@@ -4,23 +4,56 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Badge } from "@/components/investigation/Badge";
+import { filterReplayPayload } from "@/lib/shared/replay-filter";
+import type { ReplayRecording } from "@/lib/shared/replay-types";
 import { hasReportableRelease } from "@/lib/shared/investigation-view";
 import type { ApiEventsPayload, ReportView } from "@/lib/shared/ui-types";
 
 type Tab = "early_warning" | "notification" | "user_advisory" | "csaf";
 
-export function ReportsWorkspace({ runId }: { runId: string }) {
+type Props =
+  | { variant: "live"; runId: string }
+  | { variant: "replay"; scenario: string; through?: number };
+
+export function ReportsWorkspace(props: Props) {
   const [data, setData] = useState<ApiEventsPayload | null>(null);
+  const [recording, setRecording] = useState<ReplayRecording | null>(null);
   const [tab, setTab] = useState<Tab>("user_advisory");
   const [hoverSentence, setHoverSentence] = useState<string | null>(null);
   const [approver, setApprover] = useState("");
   const [approveMsg, setApproveMsg] = useState<string | null>(null);
 
+  const isReplay = props.variant === "replay";
+
   useEffect(() => {
-    void fetch(`/api/runs/${runId}/events?after=0`)
-      .then((r) => r.json())
-      .then((j: ApiEventsPayload) => setData(j));
-  }, [runId]);
+    if (props.variant === "live") {
+      void fetch(`/api/runs/${props.runId}/events?after=0`)
+        .then((r) => r.json())
+        .then((j: ApiEventsPayload) => setData(j));
+      return;
+    }
+    void fetch(`/api/replays/${props.scenario}`)
+      .then(async (r) => {
+        if (!r.ok) return;
+        const rec = (await r.json()) as ReplayRecording;
+        setRecording(rec);
+        const through = props.through ?? rec.events.length;
+        const played = rec.events.slice(0, through);
+        setData(
+          filterReplayPayload(
+            played,
+            rec.snapshot,
+            through >= rec.events.length,
+          ),
+        );
+      })
+      .catch(() => undefined);
+  }, [props]);
+
+  const roomHref =
+    props.variant === "live"
+      ? `/runs/${props.runId}`
+      : `/replay/${props.scenario}`;
 
   const reportable = data ? hasReportableRelease(data) : false;
 
@@ -57,18 +90,32 @@ export function ReportsWorkspace({ runId }: { runId: string }) {
 
   const approve = async () => {
     if (!activeReport) return;
-    const res = await fetch(`/api/runs/${runId}/approve`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reportId: activeReport.id, approverName: approver }),
-    });
+    if (isReplay) {
+      setApproveMsg(
+        `Approved locally as ${approver} (replay only — not saved to the server).`,
+      );
+      return;
+    }
+    const res = await fetch(
+      `/api/runs/${(props as { runId: string }).runId}/approve`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          reportId: activeReport.id,
+          approverName: approver,
+        }),
+      },
+    );
     setApproveMsg(res.ok ? "Approved" : "Approve failed");
   };
+
+  const exports = recording?.exports;
 
   return (
     <main className="mx-auto max-w-3xl px-4 py-8">
       <Link
-        href={`/runs/${runId}`}
+        href={roomHref}
         className="text-sm text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600"
       >
         ← Investigation room
@@ -77,6 +124,11 @@ export function ReportsWorkspace({ runId }: { runId: string }) {
       <p className="text-sm text-neutral-600">
         {data.cve} · Scenario {data.scenario}
       </p>
+      {isReplay && (
+        <p className="mt-2 text-sm text-neutral-600">
+          Replay mode — approvals and downloads use the recorded snapshot only.
+        </p>
+      )}
 
       <div
         className="mt-6 flex flex-wrap gap-2"
@@ -114,7 +166,10 @@ export function ReportsWorkspace({ runId }: { runId: string }) {
         )}
 
         {tab === "csaf" && (
-          <CsafTab runId={runId} />
+          <CsafTab
+            liveRunId={props.variant === "live" ? props.runId : undefined}
+            exportJson={exports?.csaf}
+          />
         )}
 
         {activeReport && (reportable || tab === "user_advisory") && (
@@ -198,39 +253,92 @@ export function ReportsWorkspace({ runId }: { runId: string }) {
         </form>
       )}
 
-      <DownloadLinks runId={runId} />
+      <DownloadLinks
+        liveRunId={props.variant === "live" ? props.runId : undefined}
+        exports={exports}
+      />
     </main>
   );
 }
 
-function DownloadLinks({ runId }: { runId: string }) {
+function downloadBlob(filename: string, data: unknown) {
+  const blob = new Blob([JSON.stringify(data, null, 2)], {
+    type: "application/json",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function DownloadLinks({
+  liveRunId,
+  exports,
+}: {
+  liveRunId?: string;
+  exports?: ReplayRecording["exports"];
+}) {
+  if (liveRunId) {
+    return (
+      <div className="mt-8 flex flex-wrap gap-3 text-sm">
+        <a
+          href={`/api/runs/${liveRunId}/export?type=csaf`}
+          className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          download
+        >
+          Download CSAF export
+        </a>
+        <a
+          href={`/api/runs/${liveRunId}/export?type=evidence-pack`}
+          className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          download
+        >
+          Download evidence pack
+        </a>
+      </div>
+    );
+  }
+  if (!exports) return null;
   return (
     <div className="mt-8 flex flex-wrap gap-3 text-sm">
-      <a
-        href={`/api/runs/${runId}/export?type=csaf`}
+      <button
+        type="button"
         className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
-        download
+        onClick={() => downloadBlob("csaf.json", exports.csaf)}
       >
         Download CSAF export
-      </a>
-      <a
-        href={`/api/runs/${runId}/export?type=evidence-pack`}
+      </button>
+      <button
+        type="button"
         className="underline focus-visible:ring-2 focus-visible:ring-blue-600"
-        download
+        onClick={() => downloadBlob("evidence-pack.json", exports.evidencePack)}
       >
         Download evidence pack
-      </a>
+      </button>
     </div>
   );
 }
 
-function CsafTab({ runId }: { runId: string }) {
-  const [json, setJson] = useState<string | null>(null);
+function CsafTab({
+  liveRunId,
+  exportJson,
+}: {
+  liveRunId?: string;
+  exportJson?: unknown;
+}) {
+  const [fetched, setFetched] = useState<string | null>(null);
   useEffect(() => {
-    void fetch(`/api/runs/${runId}/export?type=csaf`)
+    if (exportJson || !liveRunId) return;
+    void fetch(`/api/runs/${liveRunId}/export?type=csaf`)
       .then((r) => r.json())
-      .then((j) => setJson(JSON.stringify(j, null, 2)));
-  }, [runId]);
+      .then((j) => setFetched(JSON.stringify(j, null, 2)));
+  }, [liveRunId, exportJson]);
+  const json =
+    exportJson != null
+      ? JSON.stringify(exportJson, null, 2)
+      : fetched;
   return (
     <pre className="max-h-96 overflow-auto text-xs">
       {json ?? "Loading…"}

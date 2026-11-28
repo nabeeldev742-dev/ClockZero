@@ -6,5 +6,5 @@ export default async function ReportsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <ReportsWorkspace runId={id} />;
+  return <ReportsWorkspace variant="live" runId={id} />;
 }
