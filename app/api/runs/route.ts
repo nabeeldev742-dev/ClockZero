@@ -4,6 +4,7 @@ import { apiCreateRun } from "@/lib/engine/api";
 import { CreateRunBody } from "@/lib/shared/api";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 export async function POST(req: Request) {
   const parsed = CreateRunBody.safeParse(await req.json());
@@ -18,13 +19,30 @@ export async function POST(req: Request) {
     req.headers.get("x-real-ip") ??
     "127.0.0.1";
 
-  const result = await apiCreateRun({
-    scenario: parsed.data.scenario,
-    mode: parsed.data.mode,
-    clientIp: ip,
-  });
+  const body = parsed.data;
+  const result =
+    "repoUrl" in body
+      ? await apiCreateRun({
+          mode: "live",
+          repoUrl: body.repoUrl,
+          cve: body.cve,
+          ref: body.ref,
+          clientIp: ip,
+        })
+      : await apiCreateRun({
+          scenario: body.scenario,
+          mode: body.mode,
+          clientIp: ip,
+        });
+
   if ("error" in result) {
     return NextResponse.json(result, { status: result.status });
   }
-  return NextResponse.json({ runId: result.runId }, { status: result.status });
+  return NextResponse.json(
+    {
+      runId: result.runId,
+      ...(result.cached !== undefined ? { cached: result.cached } : {}),
+    },
+    { status: result.status },
+  );
 }

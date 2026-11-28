@@ -1,9 +1,20 @@
 import { z } from "zod";
 
-export const CreateRunBody = z.object({
+const CveSchema = z.string().regex(/^CVE-\d{4}-\d{4,}$/);
+
+export const CreateRunDemoBody = z.object({
   scenario: z.enum(["log4shell", "no-false-alarm"]),
   mode: z.enum(["live", "replay"]),
 });
+
+export const CreateRunRepoBody = z.object({
+  mode: z.literal("live"),
+  repoUrl: z.string().url(),
+  cve: CveSchema,
+  ref: z.string().optional(),
+});
+
+export const CreateRunBody = z.union([CreateRunDemoBody, CreateRunRepoBody]);
 
 export const EventsQuery = z.object({
   after: z.coerce.number().int().min(0).optional(),
