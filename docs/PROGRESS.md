@@ -1,5 +1,13 @@
 # ClockZero — Progress
 
+## Phase R1 — repo intake modules (29 Nov 2026)
+
+- Added `lib/tools/repo/` (github, tar, filter, manifests, depsdev, purl, portfolio, intake) — public GitHub URL → extracted sources, direct deps, deps.dev transitive components, default portfolio.
+- Offline tests in `tests/tools/repo/` using `tests/fixtures/repo/` (log4shell tarball, repo meta, deps.dev JSON). Injectable `fetch`; no network in tests.
+- Optional commented `GITHUB_TOKEN=` in `.env.example`.
+- **Verified:** `npm run typecheck && npm run lint && npm test && npm run build` — **133 tests** green.
+- Report: `docs/phase-reports/phase-r1.md`.
+
 ## Phase 1 implementation (28 Nov 2026)
 
 - Demo data on disk (portfolio, fleet, 6 SBOMs / 14 components, fictional code, advisory, incident).
