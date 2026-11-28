@@ -1,0 +1,5 @@
+{
+  "text": "{\"steps\":[{\"agent\":\"intel\",\"releaseIds\":[\"nw-gateway@3.1\",\"nw-gateway@3.2\"],\"task\":\"Gather SBOM and OSV for all releases\",\"reason\":\"Initial intel pass\"}],\"rationale\":\"Standard investigation pipeline\"}",
+  "inputTokens": 400,
+  "outputTokens": 120
+}
