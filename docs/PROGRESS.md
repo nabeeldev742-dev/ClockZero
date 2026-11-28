@@ -50,7 +50,15 @@ Checked from the dev machine against live public endpoints.
 - Six agents with `prompt.md` + `agent.ts` (coordinator, intel, investigator, verifier, reporting, auditor).
 - Agent contract tests + hand-written LLM fixtures — **102 tests** green, no real LLM.
 - Report: `docs/phase-reports/phase-3a.md`.
-- **Next:** Phase 3b — engine, API, `run.ts`, engine integration test (checklist 12–22).
+- **Next:** Phase 4 — core UI, replays, live safety.
+
+## Phase 3b implementation (28 Nov 2026)
+
+- Engine: repository (memory + Drizzle), lock, step algorithm, scenarios, spend cap, ratelimit.
+- API routes for runs/step/events/approve/confirm/export.
+- `scripts/run.ts` with `--assert` and `--record` (live run left to developer).
+- Engine integration tests on hand-written LLM queues — **106 tests** green, no real LLM.
+- Report: `docs/phase-reports/phase-3b.md`.
 
 ## Phase 2 implementation (28 Nov 2026)
 
