@@ -4,15 +4,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ClockZeroLogo } from "@/components/ui/ClockZeroLogo";
+
+import { AgentFlowStage } from "./AgentFlowStage";
+import { HeroCountdown } from "./HeroCountdown";
+
 type Health = { liveMode?: boolean };
 
 export function LandingPage() {
   const router = useRouter();
   const [health, setHealth] = useState<Health | null>(null);
-  const [replays, setReplays] = useState<{ log4shell: boolean; noFalseAlarm: boolean }>({
-    log4shell: false,
-    noFalseAlarm: false,
-  });
+  const [replays, setReplays] = useState({ log4shell: false, noFalseAlarm: false });
   const [liveBusy, setLiveBusy] = useState(false);
   const [liveMsg, setLiveMsg] = useState<string | null>(null);
 
@@ -52,78 +54,129 @@ export function LandingPage() {
   const liveOff = health?.liveMode !== true;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-cz-4 py-cz-8">
-      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
-        EU CRA incident command
-      </p>
-      <h1 className="text-gradient-hero mt-3 text-3xl font-bold tracking-tight md:text-5xl">
-        Every second counts. Every claim needs proof.
-      </h1>
-      <p className="mt-cz-4 text-lg text-slate-300">
-        When a vulnerability is exploited, the EU gives manufacturers 24 hours to
-        report it. ClockZero&apos;s agents investigate your code and tell you, with
-        evidence, which releases are affected and what to file.
-      </p>
+    <div className="cz-shell overflow-hidden">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute right-[6%] top-[100px] h-[780px] w-[780px] rounded-full bg-[radial-gradient(circle,rgba(255,122,69,.16)_0%,rgba(255,122,69,.04)_38%,transparent_70%)]"
+      />
 
-      <div className="mt-cz-8 flex flex-col gap-cz-3 sm:flex-row sm:flex-wrap">
-        <ReplayButton
-          primary
-          label="Run the Log4Shell drill"
-          href="/replay/log4shell"
-          ready={replays.log4shell}
-        />
-        <ReplayButton
-          label="Run a non-exploited alert"
-          href="/replay/no-false-alarm"
-          ready={replays.noFalseAlarm}
-        />
-        <button
-          type="button"
-          disabled={liveOff || liveBusy}
-          onClick={() => void startLive()}
-          className="btn-premium btn-premium-primary disabled:cursor-not-allowed disabled:opacity-50"
-          aria-describedby={liveOff ? "live-off" : undefined}
-        >
-          Run live
-          <span className="mt-1 block text-sm font-normal text-slate-300">
-            {liveOff
-              ? "Live mode is off on this deployment"
-              : "Up to 3 live runs per day per network"}
+      <header className="relative mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-8 py-7">
+        <Link href="/" className="flex items-center gap-3 text-cz-text">
+          <ClockZeroLogo />
+          <span className="font-display text-xl font-bold tracking-tight">
+            ClockZero
           </span>
-        </button>
-      </div>
-      {liveOff && (
-        <p id="live-off" className="mt-2 text-sm text-slate-400">
-          Enable LIVE_MODE on the server to run a real investigation.
-        </p>
-      )}
-      {liveMsg && (
-        <p className="mt-2 text-sm text-amber-200" role="alert">
-          {liveMsg}
-        </p>
-      )}
-
-      <aside className="glass-panel fact-strip mt-10 p-cz-4 text-sm text-slate-300">
-        <ul className="space-y-2">
-          <li>24 h early warning · 72 h notification under the EU Cyber Resilience Act</li>
-          <li>Fines up to €15M or 2.5% of turnover (see About)</li>
-          <li>
-            Only 3% of German industrial firms rate themselves fully CRA-compliant (PwC
-            2026, self-assessment of 100 firms)
-          </li>
-        </ul>
-        <Link
-          href="/about"
-          className="mt-3 inline-block font-medium text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
-        >
-          Sources &amp; methodology →
         </Link>
-      </aside>
-    </main>
+        <nav aria-label="Main" className="flex flex-wrap items-center gap-7 text-sm">
+          <a href="#how" className="text-cz-secondary hover:text-white">
+            How it works
+          </a>
+          <Link href="/about" className="text-cz-secondary hover:text-white">
+            About
+          </Link>
+        </nav>
+      </header>
+
+      <section className="relative mx-auto grid max-w-[1280px] items-center gap-14 px-8 pb-10 pt-12 lg:grid-cols-2">
+        <div className="flex flex-col gap-7">
+          <span className="cz-eyebrow text-xs tracking-[0.14em]">
+            EU Cyber Resilience Act · Art. 14 · in force since 11 Sep 2026
+          </span>
+          <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-[68px]">
+            Every second counts.
+            <br />
+            <span className="text-cz-ember">Every claim needs proof.</span>
+          </h1>
+          <p className="max-w-xl text-lg leading-relaxed text-cz-secondary">
+            When a vulnerability is exploited, the EU gives manufacturers 24
+            hours to report it. Six AI agents read your code, check each
+            other&apos;s evidence, and tell you which releases are affected —
+            and what to file.
+          </p>
+          <div className="flex flex-wrap gap-3.5">
+            <ReplayCta
+              primary
+              label="Run the Log4Shell drill"
+              href="/replay/log4shell"
+              ready={replays.log4shell}
+            />
+            <ReplayCta
+              label="Run a non-exploited alert"
+              href="/replay/no-false-alarm"
+              ready={replays.noFalseAlarm}
+            />
+            <button
+              type="button"
+              disabled={liveOff || liveBusy}
+              onClick={() => void startLive()}
+              className="cz-btn-ghost"
+            >
+              <span
+                aria-hidden
+                className="h-2 w-2 rounded-full bg-cz-verified shadow-[0_0_10px_#3DDC97]"
+              />
+              Run live
+            </button>
+          </div>
+          <p className="font-mono text-xs text-cz-muted">
+            Drill = recorded replay · no AI cost when replay file is present
+          </p>
+          {liveOff && (
+            <p className="text-sm text-cz-muted">
+              Enable LIVE_MODE on the server to run a real investigation.
+            </p>
+          )}
+          {liveMsg && (
+            <p className="text-sm text-cz-contested" role="alert">
+              {liveMsg}
+            </p>
+          )}
+        </div>
+        <HeroCountdown />
+      </section>
+
+      <section
+        aria-label="Key facts"
+        className="relative mx-auto grid max-w-[1280px] gap-4 px-8 pb-20 sm:grid-cols-3"
+      >
+        {[
+          ["24 h", "to send an early warning once you know a vulnerability is exploited"],
+          ["€15M or 2.5%", "maximum fine, whichever is higher, for breaching the CRA"],
+          ["3%", "of German industrial firms rate themselves fully CRA-ready (PwC 2026)"],
+        ].map(([title, body]) => (
+          <div key={title} className="cz-panel flex flex-col gap-1.5 p-6">
+            <span className="font-display text-4xl font-semibold tracking-tight">
+              {title}
+            </span>
+            <span className="text-[15px] text-cz-secondary">{body}</span>
+          </div>
+        ))}
+      </section>
+
+      <section
+        id="how"
+        className="relative mx-auto max-w-[1280px] space-y-8 px-8 pb-24"
+      >
+        <div className="max-w-3xl space-y-3">
+          <span className="cz-eyebrow">How a run unfolds</span>
+          <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-[40px]">
+            Agents gather evidence. The Auditor demands proof. Code applies the
+            law.
+          </h2>
+        </div>
+        <AgentFlowStage />
+      </section>
+
+      <footer className="relative border-t border-[#141A25] px-8 py-7 text-center text-sm text-cz-muted">
+        Nordwerk Heizsysteme GmbH and all incidents are fictional and labelled
+        SIMULATED. Vulnerability data is live and public. Drafts, not legal
+        advice.
+      </footer>
+    </div>
   );
 }
 
-function ReplayButton({
+function ReplayCta({
   label,
   href,
   ready,
@@ -134,35 +187,24 @@ function ReplayButton({
   ready: boolean;
   primary?: boolean;
 }) {
-  const hint = ready
-    ? "Recorded replay — no API spend"
-    : "Recording coming soon — run scripts/record-replay.ts after a finished live run.";
-
-  if (ready) {
+  if (!ready) {
     return (
-      <Link
-        href={href}
-        className={`btn-premium block min-w-[12rem] ${
-          primary ? "btn-premium-primary" : ""
-        }`}
-      >
+      <span className="cz-btn-ghost opacity-80" aria-disabled>
         {label}
-        <span className="mt-1 block text-sm text-slate-400">{hint}</span>
-      </Link>
+      </span>
     );
   }
-
   return (
-    <div
-      className={`btn-premium min-w-[12rem] opacity-80 ${
-        primary ? "btn-premium-primary" : ""
-      }`}
-      aria-describedby="replay-hint"
+    <Link
+      href={href}
+      className={primary ? "cz-btn-primary" : "cz-btn-ghost"}
     >
+      {primary && (
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+          <path d="M7 4.5v15l13-7.5z" fill="currentColor" />
+        </svg>
+      )}
       {label}
-      <span id="replay-hint" className="mt-1 block text-sm text-slate-400">
-        {hint}
-      </span>
-    </div>
+    </Link>
   );
 }
