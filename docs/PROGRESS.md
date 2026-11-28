@@ -35,6 +35,23 @@ limit on an explanation should never fail an investigation. Prompts still ask fo
 | A #3 | $0.025 | Intel JSON invalid twice → tolerant JSON extraction + error snippet |
 | A #4 | $0.204 | ServiceTool now correct (inline mitigation found). Auditor reason > 300 chars failed the step → limits raised |
 
+## Engine validation complete (29 Nov 2026)
+
+Final confirmation round on frozen code — **both scenarios ASSERT PASS**:
+
+| Run | Result | Cost | Notes |
+|---|---|---|---|
+| Scenario B | ✅ PASS | $0.085 | Intel omitted a finding; the new consistency check (`intelGaps`) caught it, the step retried and recovered |
+| Log4Shell | ✅ PASS | $0.734 | 4 Auditor objections → re-plans → all 6 releases correct, severe flag set, chain verified |
+
+Official replays recorded from these runs: `data/replays/log4shell.json` (226 events, 4 rejections, 3 reports),
+`data/replays/no-false-alarm.json` (119 events, 1 report). Total gateway spend at this point: **$4.64 of $25**.
+
+Later fixes from the A/B rounds: incident severity flag dropped when the decision name did not change; Reporting
+got claims without release/type/VEX; Intel empty answers passed silently (now `intelGaps` consistency check, 4
+tests); an unclaimed incident after a multi-trigger re-plan (engine now adds intel + audit steps); format failures
+retried instead of failing the run; fail-fast only when retries are exhausted.
+
 ## Phase 0 implementation (28 Nov 2026)
 
 - Next.js 15 App Router scaffold, layer ESLint config, LLM split (`llm.ts` / `llm-core.ts`), Neon Drizzle client stub, `/api/health`, `scripts/smoke.ts`, `check-secrets.sh`, Vitest scaffold, security headers + Vercel file tracing in `next.config.ts`.
@@ -118,6 +135,14 @@ Checked from the dev machine against live public endpoints.
 - **Verified:** typecheck, lint, **113 tests**, `npm run build`.
 - Report: `docs/phase-reports/phase-5a.md`.
 - **Next:** Optional Phase 5b Three.js (lazy, toggle); judging rehearsal on `/replay/log4shell`.
+
+## Phase 5b implementation (28 Nov 2026)
+
+- UI rebuilt to match `docs/design/mockup/` (tokens, `AgentOrb`, landing, investigation room, reports).
+- Shared derivations: phase rail, agent states, key moments, portfolio tiles, report sentence groups (`lib/shared/room-view.ts`).
+- **Verified:** typecheck, lint, **117 tests**, `npm run build`.
+- Report: `docs/phase-reports/phase-5b.md`.
+- **Next:** Optional Three.js toggle; final manual pass on Vercel.
 
 ## Phase 2 implementation (28 Nov 2026)
 
