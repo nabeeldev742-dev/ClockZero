@@ -15,9 +15,25 @@ type Props = {
   onConfirm?: () => void;
 };
 
-function fmt(iso: string) {
+function fmtUtcLocal(iso: string) {
   const d = new Date(iso);
-  return `${d.toISOString().slice(0, 16).replace("T", " ")} UTC · ${d.toLocaleString()}`;
+  return {
+    utc: `${d.toISOString().replace("T", " ").slice(0, 19)} UTC`,
+    local: d.toLocaleString(undefined, {
+      dateStyle: "medium",
+      timeStyle: "short",
+    }),
+  };
+}
+
+function DeadlineTimes({ iso }: { iso: string }) {
+  const { utc, local } = fmtUtcLocal(iso);
+  return (
+    <>
+      <span className="block font-mono text-xs">{utc}</span>
+      <span className="block text-xs">Local: {local}</span>
+    </>
+  );
 }
 
 function countdownLabel(targetIso: string) {
@@ -75,13 +91,13 @@ export function ClocksPanel({
           <div>
             <dt className="font-medium">Awareness</dt>
             <dd className="text-neutral-600 dark:text-neutral-400">
-              {fmt(clocks.awarenessAt)}
+              <DeadlineTimes iso={clocks.awarenessAt} />
             </dd>
           </div>
           <div>
             <dt className="font-medium">Early warning (24 h)</dt>
             <dd>
-              {fmt(clocks.deadlines.earlyWarningDue)}
+              <DeadlineTimes iso={clocks.deadlines.earlyWarningDue} />
               <span className="mt-1 block text-neutral-600">
                 {countdownLabel(clocks.deadlines.earlyWarningDue)}
               </span>
@@ -90,7 +106,7 @@ export function ClocksPanel({
           <div>
             <dt className="font-medium">Notification (72 h)</dt>
             <dd>
-              {fmt(clocks.deadlines.notificationDue)}
+              <DeadlineTimes iso={clocks.deadlines.notificationDue} />
               <span className="mt-1 block text-neutral-600">
                 {countdownLabel(clocks.deadlines.notificationDue)}
               </span>
@@ -99,11 +115,17 @@ export function ClocksPanel({
           {clocks.fixAvailableAt && (
             <div>
               <dt className="font-medium">Fix available (suggested)</dt>
-              <dd>{fmt(clocks.fixAvailableAt)}</dd>
+              <dd>
+                <DeadlineTimes iso={clocks.fixAvailableAt} />
+              </dd>
               {clocks.deadlines.finalReportDue && (
-                <p className="mt-1 text-neutral-600">
-                  Final report due 14 days after fix confirmed:{" "}
-                  {fmt(clocks.deadlines.finalReportDue)}
+                <p className="mt-2">
+                  <span className="block font-medium">
+                    Final report (14 days after max fix / awareness)
+                  </span>
+                  <span className="mt-1 block text-neutral-600 dark:text-neutral-400">
+                    <DeadlineTimes iso={clocks.deadlines.finalReportDue} />
+                  </span>
                 </p>
               )}
             </div>
@@ -179,15 +201,22 @@ export function ClocksPanel({
 
       <ul className="mt-4 space-y-2 text-sm" aria-label="Decisions per release">
         {decisions.map((d) => (
-          <li key={d.releaseId} className="flex flex-wrap gap-2">
-            <span className="font-mono text-xs">{d.releaseId}</span>
+          <li key={d.releaseId} className="flex flex-wrap items-center gap-2">
+            <span className="font-mono text-xs break-all">{d.releaseId}</span>
             <Badge
               tone={
-                d.decision === "REPORTABLE_CANDIDATE" ? "danger" : "neutral"
+                d.decision === "REPORTABLE_CANDIDATE"
+                  ? "danger"
+                  : d.decision === "NOT_REPORTABLE_CONTESTED"
+                    ? "warning"
+                    : "neutral"
               }
             >
               {d.decision.replace(/_/g, " ")}
             </Badge>
+            {d.severeIncidentFlag && (
+              <Badge tone="simulated">Severe incident (E4)</Badge>
+            )}
           </li>
         ))}
       </ul>

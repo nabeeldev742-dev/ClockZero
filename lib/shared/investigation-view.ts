@@ -3,6 +3,7 @@ import type {
   ApiEventsPayload,
   ClaimView,
   TimelineCardView,
+  TimelineNoteView,
   ToolCallView,
 } from "./ui-types";
 import { AGENT_ROLES } from "./ui-types";
@@ -24,6 +25,148 @@ function roleFor(agent: string): string {
   return AGENT_ROLES[agent] ?? "Agent action";
 }
 
+function summarizeArgs(args: unknown): string | undefined {
+  if (args === undefined || args === null) return undefined;
+  const s = JSON.stringify(args);
+  return s.length > 120 ? `${s.slice(0, 117)}…` : s;
+}
+
+export function eventToNote(ev: ChainEvent): TimelineNoteView | null {
+  const p = ev.payload;
+  switch (ev.kind) {
+    case "plan.created":
+      return {
+        kind: ev.kind,
+        title:
+          ev.agent === "engine"
+            ? "Engine appended plan steps"
+            : "Plan published",
+        body: [
+          typeof p.steps === "number" ? `${p.steps} steps` : undefined,
+          typeof p.rationale === "string" ? p.rationale : undefined,
+        ]
+          .filter(Boolean)
+          .join(" — "),
+        tone: ev.agent === "engine" ? "info" : "neutral",
+      };
+    case "replan.triggered":
+      return {
+        kind: ev.kind,
+        title: "Re-plan triggered",
+        body:
+          typeof p.reason === "string"
+            ? p.reason
+            : String(p.targetId ?? "Auditor requested follow-up"),
+        tone: "warning",
+      };
+    case "guard.rejected":
+      return {
+        kind: ev.kind,
+        title: "Guard rejected claim",
+        body: String(p.reason ?? p.message ?? ""),
+        tone: "danger",
+      };
+    case "decision.changed":
+      return {
+        kind: ev.kind,
+        title: "CRA decision",
+        body: `${String(p.releaseId ?? "?")} → ${String(p.decision ?? "?").replace(/_/g, " ")}`,
+        tone:
+          p.decision === "REPORTABLE_CANDIDATE"
+            ? "danger"
+            : p.decision === "NOT_REPORTABLE_CONTESTED"
+              ? "warning"
+              : "neutral",
+      };
+    case "clock.started":
+      return {
+        kind: ev.kind,
+        title: "24h/72h clock started",
+        body: `Awareness at ${String(p.awarenessAt ?? "")}`,
+        tone: "danger",
+      };
+    case "evidence.injected":
+      return {
+        kind: ev.kind,
+        title: "Evidence injected (SIMULATED)",
+        body: [
+          typeof p.incidentId === "string" ? p.incidentId : undefined,
+          typeof p.releaseId === "string" ? p.releaseId : undefined,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        tone: "info",
+      };
+    case "report.drafted":
+      return {
+        kind: ev.kind,
+        title: "Report drafted",
+        body: `${String(p.kind ?? "report").replace(/_/g, " ")} · ${String(p.reportId ?? "")}`,
+        tone: "neutral",
+      };
+    case "step.failed":
+      return {
+        kind: ev.kind,
+        title: "Step failed",
+        body: String(p.message ?? "Unknown error"),
+        tone: "danger",
+      };
+    case "run.created":
+      return {
+        kind: ev.kind,
+        title: "Run created",
+        body: `${String(p.scenario ?? "")} · ${String(p.cve ?? "")} · ${String(p.mode ?? "")}`,
+        tone: "neutral",
+      };
+    case "release.escalated":
+      return {
+        kind: ev.kind,
+        title: "Needs human decision",
+        body: String(p.releaseId ?? ""),
+        tone: "warning",
+      };
+    case "run.paused_budget":
+      return {
+        kind: ev.kind,
+        title: "Budget cap",
+        body: "Run paused — spend cap reached",
+        tone: "danger",
+      };
+    default:
+      return null;
+  }
+}
+
+function isEngineKind(kind: ChainEvent["kind"]): boolean {
+  return [
+    "run.created",
+    "decision.changed",
+    "clock.started",
+    "evidence.injected",
+    "release.escalated",
+    "guard.rejected",
+    "step.failed",
+    "run.paused_budget",
+    "plan.created",
+  ].includes(kind);
+}
+
+function newCard(ev: ChainEvent): TimelineCardView {
+  return {
+    key: `seq-${ev.seq}`,
+    agent: ev.agent,
+    role: ev.agent === "engine" ? ENGINE_ROLE : roleFor(ev.agent),
+    isEngine: ev.agent === "engine",
+    working: false,
+    toolCalls: [],
+    claimIds: [],
+    verdicts: [],
+    notes: [],
+    engineKinds: ev.agent === "engine" ? [ev.kind] : [],
+    at: ev.at,
+  };
+}
+
 export function buildTimelineCards(
   events: ChainEvent[],
   claims: ClaimView[],
@@ -37,49 +180,65 @@ export function buildTimelineCards(
     card = null;
   };
 
+  const ensureEngine = (ev: ChainEvent) => {
+    if (card?.isEngine) return;
+    flush();
+    card = newCard(ev);
+  };
+
   for (const ev of events) {
-    if (ev.kind === "agent.started" || (ev.agent === "engine" && isEngineKind(ev.kind))) {
+    if (ev.kind === "agent.started") {
       flush();
-      card = {
-        key: `seq-${ev.seq}`,
-        agent: ev.agent,
-        role: ev.agent === "engine" ? ENGINE_ROLE : roleFor(ev.agent),
-        isEngine: ev.agent === "engine",
-        working: false,
-        toolCalls: [],
-        claimIds: [],
-        verdicts: [],
-        engineKinds: ev.agent === "engine" ? [ev.kind] : [],
-        at: ev.at,
-      };
-    } else if (!card && ev.agent === "engine") {
-      card = {
-        key: `seq-${ev.seq}`,
-        agent: ev.agent,
-        role: ENGINE_ROLE,
-        isEngine: true,
-        working: false,
-        toolCalls: [],
-        claimIds: [],
-        verdicts: [],
-        engineKinds: [ev.kind],
-        at: ev.at,
-      };
+      card = newCard(ev);
+    } else if (ev.agent === "engine" && isEngineKind(ev.kind)) {
+      ensureEngine(ev);
+    } else if (
+      !card &&
+      (ev.kind === "plan.created" ||
+        ev.kind === "replan.triggered" ||
+        ev.kind === "tool.called")
+    ) {
+      card = newCard(ev);
     }
 
     if (!card) continue;
 
     const p = ev.payload;
-    if (ev.kind === "tool.result") {
+    const note = eventToNote(ev);
+    if (note) card.notes.push(note);
+
+    if (ev.kind === "tool.called") {
       const tool = String(p.tool ?? "tool");
       const call: ToolCallView = {
         tool,
-        durationMs: typeof p.durationMs === "number" ? p.durationMs : undefined,
-        ok: p.ok !== false,
-        fallbackUsed: p.fallbackUsed === true,
-        unavailable: p.error === "unavailable",
+        toolArgs: summarizeArgs(p.args),
       };
       card.toolCalls.push(call);
+    }
+    if (ev.kind === "tool.result") {
+      const tool = String(p.tool ?? "tool");
+      let matched = false;
+      for (let i = card.toolCalls.length - 1; i >= 0; i--) {
+        const entry = card.toolCalls[i]!;
+        if (entry.tool === tool && entry.durationMs === undefined) {
+          entry.durationMs =
+            typeof p.durationMs === "number" ? p.durationMs : undefined;
+          entry.ok = p.ok !== false;
+          entry.fallbackUsed = p.fallbackUsed === true;
+          entry.unavailable = p.error === "unavailable";
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) {
+        card.toolCalls.push({
+          tool,
+          durationMs: typeof p.durationMs === "number" ? p.durationMs : undefined,
+          ok: p.ok !== false,
+          fallbackUsed: p.fallbackUsed === true,
+          unavailable: p.error === "unavailable",
+        });
+      }
     }
     if (ev.kind === "claim.proposed" && typeof p.claimId === "string") {
       card.claimIds.push(p.claimId);
@@ -108,10 +267,15 @@ export function buildTimelineCards(
 
   for (let i = 0; i < cards.length; i++) {
     const timelineCard = cards[i]!;
-    const rejected = timelineCard.verdicts.find((v) => v.verdict === "rejected");
-    if (rejected) {
+    const blocked = timelineCard.verdicts.find(
+      (v) => v.verdict === "rejected" || v.verdict === "needs_more_evidence",
+    );
+    if (blocked) {
       for (let j = i + 1; j < cards.length; j++) {
-        if (cards[j]!.agent === "investigator" || cards[j]!.agent === "coordinator") {
+        if (
+          cards[j]!.agent === "investigator" ||
+          cards[j]!.agent === "coordinator"
+        ) {
           timelineCard.reinvestigateSeq = j;
           break;
         }
@@ -121,18 +285,6 @@ export function buildTimelineCards(
 
   void claims;
   return cards;
-}
-
-function isEngineKind(kind: ChainEvent["kind"]): boolean {
-  return [
-    "decision.changed",
-    "clock.started",
-    "evidence.injected",
-    "release.escalated",
-    "guard.rejected",
-    "step.failed",
-    "run.paused_budget",
-  ].includes(kind);
 }
 
 export function claimsById(claims: ClaimView[]): Map<string, ClaimView> {
@@ -145,4 +297,13 @@ export function evidenceById(payload: ApiEventsPayload) {
 
 export function hasReportableRelease(payload: ApiEventsPayload): boolean {
   return payload.decisions.some((d) => d.decision === "REPORTABLE_CANDIDATE");
+}
+
+export function decisionBadgeTone(
+  decision: string | null,
+): "neutral" | "danger" | "warning" | "muted" {
+  if (!decision) return "muted";
+  if (decision === "REPORTABLE_CANDIDATE") return "danger";
+  if (decision === "NOT_REPORTABLE_CONTESTED") return "warning";
+  return "neutral";
 }

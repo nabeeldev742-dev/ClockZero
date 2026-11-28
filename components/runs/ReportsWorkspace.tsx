@@ -113,7 +113,7 @@ export function ReportsWorkspace(props: Props) {
   const exports = recording?.exports;
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-8">
+    <main className="mx-auto min-w-0 max-w-3xl overflow-x-hidden px-4 py-8">
       <Link
         href={roomHref}
         className="text-sm text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600"

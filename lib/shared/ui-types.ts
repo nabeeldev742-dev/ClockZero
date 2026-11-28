@@ -101,10 +101,18 @@ export type MatrixCellView = {
 
 export type ToolCallView = {
   tool: string;
+  toolArgs?: string;
   durationMs?: number;
   ok?: boolean;
   fallbackUsed?: boolean;
   unavailable?: boolean;
+};
+
+export type TimelineNoteView = {
+  kind: string;
+  title: string;
+  body?: string;
+  tone?: "neutral" | "warning" | "danger" | "success" | "info";
 };
 
 export type TimelineCardView = {
@@ -116,6 +124,7 @@ export type TimelineCardView = {
   toolCalls: ToolCallView[];
   claimIds: string[];
   verdicts: VerdictView[];
+  notes: TimelineNoteView[];
   engineKinds: string[];
   at: string;
   reinvestigateSeq?: number;

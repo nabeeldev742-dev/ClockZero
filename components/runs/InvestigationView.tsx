@@ -41,7 +41,7 @@ export function InvestigationView({
     .map((d) => d.releaseId);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-6">
+    <div className="mx-auto max-w-7xl min-w-0 overflow-x-hidden px-4 py-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold">Investigation room</h1>
@@ -70,7 +70,7 @@ export function InvestigationView({
         </p>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <div className="lg:col-span-1">
           <Timeline
             cards={cards}

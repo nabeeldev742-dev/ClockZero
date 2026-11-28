@@ -87,7 +87,7 @@ export function ReplayPlayer({
 
   return (
   <>
-    <p className="mx-auto max-w-7xl px-4 pt-4 text-sm text-neutral-600">
+    <p className="mx-auto max-w-7xl min-w-0 overflow-x-hidden px-4 pt-4 text-sm text-neutral-600">
       <Link href="/" className="underline focus-visible:ring-2 focus-visible:ring-blue-600">
         ← Landing
       </Link>

@@ -1,5 +1,6 @@
 "use client";
 
+import { decisionBadgeTone } from "@/lib/shared/investigation-view";
 import type { MatrixCellView } from "@/lib/shared/ui-types";
 
 import { Badge } from "./Badge";
@@ -9,6 +10,11 @@ const PRODUCTS = [
   { id: "nw-servicetool", name: "NW-ServiceTool" },
   { id: "nw-portal", name: "NW-Portal" },
 ] as const;
+
+function formatDecision(decision: string | null): string {
+  if (!decision) return "Pending";
+  return decision.replace(/_/g, " ");
+}
 
 type Props = {
   cells: MatrixCellView[];
@@ -29,12 +35,12 @@ export function PortfolioMatrix({
   }));
 
   return (
-    <section aria-label="Portfolio matrix">
+    <section aria-label="Portfolio matrix" className="min-w-0">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
         Portfolio matrix
       </h2>
       <div className="overflow-x-auto rounded-lg border border-neutral-200 dark:border-neutral-700">
-        <table className="w-full min-w-[480px] text-left text-sm">
+        <table className="w-full min-w-[min(100%,20rem)] text-left text-sm">
           <thead>
             <tr className="border-b bg-neutral-50 dark:bg-neutral-900">
               <th className="p-2 font-medium">Product</th>
@@ -60,32 +66,25 @@ export function PortfolioMatrix({
                         onClick={() =>
                           onSelectRelease(selected ? null : cell.releaseId)
                         }
-                        className={`w-full rounded border p-2 text-left focus-visible:ring-2 focus-visible:ring-blue-600 ${
+                        className={`w-full max-w-[11rem] rounded border p-2 text-left focus-visible:ring-2 focus-visible:ring-blue-600 ${
                           selected
                             ? "border-blue-600 bg-blue-50 dark:bg-blue-950/40"
                             : "border-neutral-200 hover:bg-neutral-50 dark:border-neutral-600"
                         }`}
                         aria-pressed={selected}
                       >
-                        <div className="font-mono text-xs">{cell.releaseId.split("@")[1]}</div>
-                        <div className="mt-1 flex flex-wrap gap-1">
-                          {cell.vex ? (
-                            <Badge tone="neutral">VEX: {cell.vex}</Badge>
-                          ) : (
-                            <Badge tone="muted">VEX: —</Badge>
-                          )}
-                          {cell.decision ? (
-                            <Badge
-                              tone={
-                                cell.decision === "REPORTABLE_CANDIDATE"
-                                  ? "danger"
-                                  : "neutral"
-                              }
-                            >
-                              {cell.decision.replace(/_/g, " ")}
-                            </Badge>
-                          ) : (
-                            <Badge tone="muted">Pending</Badge>
+                        <div className="font-mono text-xs break-all">
+                          {cell.releaseId.split("@")[1]}
+                        </div>
+                        <div className="mt-1 flex flex-col gap-1">
+                          <Badge tone={cell.vex ? "neutral" : "muted"}>
+                            VEX: {cell.vex ?? "—"}
+                          </Badge>
+                          <Badge tone={decisionBadgeTone(cell.decision)}>
+                            Decision: {formatDecision(cell.decision)}
+                          </Badge>
+                          {cell.severeIncidentFlag && (
+                            <Badge tone="simulated">Severe incident (E4)</Badge>
                           )}
                         </div>
                       </button>

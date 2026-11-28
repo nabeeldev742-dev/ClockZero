@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import type { EvidenceView } from "@/lib/shared/ui-types";
 
 import { Badge } from "./Badge";
@@ -11,6 +13,8 @@ type Props = {
   releaseFilter: string | null;
   onClose: () => void;
 };
+
+const COLLAPSE_CHARS = 480;
 
 export function EvidenceDrawer({
   open,
@@ -45,37 +49,45 @@ export function EvidenceDrawer({
         </button>
       </div>
       {releaseFilter && (
-        <p className="mt-1 text-sm text-neutral-600">Filtered: {releaseFilter}</p>
+        <p className="mt-1 text-sm text-neutral-600 break-all">Filtered: {releaseFilter}</p>
       )}
-      <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto">
+      <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto overflow-x-hidden">
         {list.map((ev) => (
-          <li
-            key={ev.id}
-            className={`rounded border p-3 text-sm ${
-              ev.id === focusId ? "border-blue-600" : "border-neutral-200"
-            }`}
-          >
-            <p className="font-mono text-xs font-semibold">{ev.id}</p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              <Badge>{ev.kind}</Badge>
-              <Badge tone="neutral">Reliability {ev.reliability}</Badge>
-              {ev.simulated && <Badge tone="simulated">SIMULATED</Badge>}
-              {ev.fallbackUsed && <Badge tone="warning">Snapshot</Badge>}
-            </div>
-            <EvidenceSource source={ev.source} />
-            <pre className="mt-2 whitespace-pre-wrap font-sans text-neutral-800 dark:text-neutral-200">
-              {ev.excerpt}
-            </pre>
-            <EvidenceLocation location={ev.location} />
-            {ev.sha256 && (
-              <p className="mt-2 font-mono text-[10px] text-neutral-500 break-all">
-                sha256: {ev.sha256}
-              </p>
-            )}
-          </li>
+          <EvidenceItem key={ev.id} ev={ev} focused={ev.id === focusId} />
         ))}
       </ul>
     </aside>
+  );
+}
+
+function EvidenceItem({ ev, focused }: { ev: EvidenceView; focused: boolean }) {
+  const unavailable =
+    ev.excerpt.toLowerCase().includes("unavailable") ||
+    String((ev.source as { name?: string }).name ?? "").includes("unavailable");
+
+  return (
+    <li
+      className={`rounded border p-3 text-sm ${
+        focused ? "border-blue-600" : "border-neutral-200"
+      }`}
+    >
+      <p className="font-mono text-xs font-semibold">{ev.id}</p>
+      <div className="mt-1 flex flex-wrap gap-1">
+        <Badge>{ev.kind}</Badge>
+        <Badge tone="neutral">Reliability {ev.reliability}</Badge>
+        {ev.simulated && <Badge tone="simulated">SIMULATED</Badge>}
+        {ev.fallbackUsed && <Badge tone="warning">Snapshot</Badge>}
+        {unavailable && <Badge tone="muted">Source unavailable</Badge>}
+      </div>
+      <EvidenceSource source={ev.source} />
+      <EvidenceLocation location={ev.location} kind={ev.kind} />
+      <ExcerptBlock kind={ev.kind} excerpt={ev.excerpt} />
+      {ev.sha256 && (
+        <p className="mt-2 font-mono text-[10px] text-neutral-500 break-all">
+          sha256: {ev.sha256}
+        </p>
+      )}
+    </li>
   );
 }
 
@@ -84,7 +96,7 @@ function EvidenceSource({ source }: { source: Record<string, unknown> }) {
   const url = typeof source.url === "string" ? source.url : undefined;
   const retrieved = String(source.retrievedAt ?? "");
   return (
-    <p className="mt-1 text-xs text-neutral-600">
+    <p className="mt-1 text-xs text-neutral-600 break-words">
       {url ? (
         <a
           href={url}
@@ -104,17 +116,48 @@ function EvidenceSource({ source }: { source: Record<string, unknown> }) {
 
 function EvidenceLocation({
   location,
+  kind,
 }: {
   location?: Record<string, unknown> | null;
+  kind: string;
 }) {
   if (!location) return null;
   const file = location.file as string | undefined;
   const lines = location.lines as [number, number] | undefined;
   if (!file) return null;
   return (
-    <p className="mt-1 font-mono text-xs text-neutral-600">
+    <p className="mt-2 font-mono text-xs font-medium text-neutral-700 dark:text-neutral-300">
       {file}
-      {lines ? `:${lines[0]}-${lines[1]}` : ""}
+      {lines ? ` · lines ${lines[0]}–${lines[1]}` : ""}
+      {kind === "CODE" ? " (quoted below)" : ""}
     </p>
+  );
+}
+
+function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
+  const [open, setOpen] = useState(false);
+  const isCode = kind === "CODE";
+  const long = excerpt.length > COLLAPSE_CHARS;
+  const show = long && !open ? `${excerpt.slice(0, COLLAPSE_CHARS)}…` : excerpt;
+
+  return (
+    <div className="mt-2 min-w-0">
+      <pre
+        className={`max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded border border-neutral-100 bg-neutral-50 p-2 text-xs dark:border-neutral-800 dark:bg-neutral-900 ${
+          isCode ? "font-mono leading-relaxed" : "font-sans"
+        }`}
+      >
+        {show}
+      </pre>
+      {long && (
+        <button
+          type="button"
+          className="mt-1 text-xs font-medium text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? "Show less" : "Show full excerpt"}
+        </button>
+      )}
+    </div>
   );
 }
