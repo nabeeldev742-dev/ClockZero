@@ -12,9 +12,12 @@ export type ExtractTarGzOptions = {
   maxTotalBytes?: number;
 };
 
+const GUNZIP_MAX_OUTPUT = 200_000_000;
+
 export type ExtractTarGzResult = {
   files: ExtractedFile[];
   skipped: ExtractSkipped[];
+  error?: string;
 };
 
 const DEFAULT_OPTS: Required<Omit<ExtractTarGzOptions, "filter">> = {
@@ -50,6 +53,27 @@ function safeUtf8(buf: Buffer): string | null {
   return s;
 }
 
+function parsePaxPath(data: Buffer): string | null {
+  const text = data.toString("utf8");
+  let pos = 0;
+  let path: string | null = null;
+  while (pos < text.length) {
+    const space = text.indexOf(" ", pos);
+    if (space < 0) break;
+    const len = parseInt(text.slice(pos, space), 10);
+    if (!Number.isFinite(len) || len <= space - pos + 1) break;
+    const record = text.slice(pos, pos + len);
+    const eq = record.indexOf("=");
+    if (eq > 0) {
+      const key = record.slice(record.indexOf(" ") + 1, eq);
+      const value = record.slice(eq + 1, record.endsWith("\n") ? -1 : undefined);
+      if (key === "path") path = value;
+    }
+    pos += len;
+  }
+  return path;
+}
+
 function stripTopFolder(path: string, top: string): string {
   if (!top) return path;
   const prefix = `${top}/`;
@@ -65,9 +89,15 @@ export function extractTarGz(
   const options = { ...DEFAULT_OPTS, ...opts };
   const skipped: ExtractSkipped[] = [];
   const rawEntries: { path: string; data: Buffer }[] = [];
-  const uncompressed = gunzipSync(buf);
+  let uncompressed: Buffer;
+  try {
+    uncompressed = gunzipSync(buf, { maxOutputLength: GUNZIP_MAX_OUTPUT });
+  } catch {
+    return { files: [], skipped: [], error: "archive too large" };
+  }
   let offset = 0;
   let longName: string | null = null;
+  let paxPath: string | null = null;
 
   while (offset + 512 <= uncompressed.length) {
     const header = uncompressed.subarray(offset, offset + 512);
@@ -76,8 +106,9 @@ export function extractTarGz(
 
     const typeFlag = String.fromCharCode(header[156] ?? 0);
     const size = parseOctal(header, 124, 12);
-    const name = longName ?? readUstarName(header);
+    const name = paxPath ?? longName ?? readUstarName(header);
     longName = null;
+    paxPath = null;
 
     if (typeFlag === "L") {
       const nameBuf = uncompressed.subarray(offset, offset + size);
@@ -86,9 +117,15 @@ export function extractTarGz(
       continue;
     }
 
-    if (typeFlag === "x" || typeFlag === "g") {
+    if (typeFlag === "g") {
       offset += Math.ceil(size / 512) * 512;
-      skipped.push({ reason: `pax_${typeFlag}` });
+      continue;
+    }
+
+    if (typeFlag === "x") {
+      const paxData = uncompressed.subarray(offset, offset + size);
+      offset += Math.ceil(size / 512) * 512;
+      paxPath = parsePaxPath(paxData);
       continue;
     }
 

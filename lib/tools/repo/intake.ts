@@ -10,6 +10,7 @@ import {
   parseRepoUrl,
   resolveCommit,
   type GithubFetch,
+  type SbomPackage,
 } from "./github";
 import { parseManifests } from "./manifests";
 import { filesForRelease, readPortfolio } from "./portfolio";
@@ -20,7 +21,6 @@ import type {
   IntakeComponent,
   IntakeRelease,
   IntakeResult,
-  RepoEcosystem,
 } from "./types";
 
 export type RepoIntakeDeps = {
@@ -28,32 +28,15 @@ export type RepoIntakeDeps = {
   cache?: IntelCacheStore;
 };
 
-function mavenNameFromSbom(name: string): string {
-  return name.replace(/\//g, ":");
-}
-
-function sbomToComponents(
-  pkgs: { name: string; version?: string }[],
-): IntakeComponent[] {
-  const out: IntakeComponent[] = [];
-  for (const p of pkgs) {
-    if (!p.version) continue;
-    const name = p.name.includes(":") ? p.name : mavenNameFromSbom(p.name);
-    const eco: RepoEcosystem = name.includes(":")
-      ? "maven"
-      : name.startsWith("@")
-        ? "npm"
-        : "maven";
-    out.push({
-      purl: toPurl(eco, name, p.version),
-      ecosystem: eco,
-      name,
-      version: p.version,
-      source: "github-sbom",
-      via: [],
-    });
-  }
-  return out;
+function sbomToComponents(pkgs: SbomPackage[]): IntakeComponent[] {
+  return pkgs.map((p) => ({
+    purl: p.purl,
+    ecosystem: p.ecosystem,
+    name: p.name,
+    version: p.version,
+    source: "github-sbom" as const,
+    via: [],
+  }));
 }
 
 function directToManifestComponents(deps: DirectDep[]): IntakeComponent[] {
@@ -131,6 +114,9 @@ export async function intakeRepo(
   const extracted = extractTarGz(tarball, {
     filter: (path) => isRelevantFile(path),
   });
+  if (extracted.error) {
+    warnings.push(extracted.error);
+  }
 
   const portfolio = readPortfolio(
     extracted.files,
@@ -148,7 +134,7 @@ export async function intakeRepo(
   const releases: IntakeRelease[] = [];
   for (const rel of portfolio.releases) {
     const scoped = filesForRelease(extracted.files, rel.path);
-    const direct = parseManifests(scoped);
+    const { direct, excludedDevOrTest } = parseManifests(scoped);
     const unresolved = direct.filter((d) => d.version === null);
     const resolved = await resolveForest(direct, deps, warnings);
     const components = mergeComponents([
@@ -163,6 +149,7 @@ export async function intakeRepo(
       path: rel.path,
       components,
       unresolved,
+      excludedDevOrTest,
     });
   }
 

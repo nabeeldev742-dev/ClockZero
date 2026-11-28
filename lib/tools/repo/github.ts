@@ -1,11 +1,14 @@
 import { z } from "zod";
 
+import { fromPurl } from "./purl";
+import type { RepoEcosystem } from "./types";
 import { GithubRepoError, type GithubRepoErrorCode } from "./types";
 
 export { GithubRepoError };
 
 const OWNER_REPO = /^[A-Za-z0-9_.-]{1,100}$/;
 const MAX_REPO_KB = 50_000;
+const MAX_DOWNLOAD_BYTES = 60 * 1024 * 1024;
 const TIMEOUT_MS = 15_000;
 
 export type ParsedRepoUrl = { owner: string; repo: string; ref?: string };
@@ -33,6 +36,14 @@ const SbomSchema = z
             z.object({
               name: z.string().optional(),
               versionInfo: z.string().optional(),
+              externalRefs: z
+                .array(
+                  z.object({
+                    referenceType: z.string(),
+                    referenceLocator: z.string(),
+                  }),
+                )
+                .optional(),
             }),
           )
           .optional(),
@@ -118,7 +129,20 @@ async function fetchBuffer(
       }
       throw new GithubRepoError("upstream", `Download failed ${res.status}`);
     }
+    const contentLength = res.headers.get("content-length");
+    if (contentLength) {
+      const len = parseInt(contentLength, 10);
+      if (Number.isFinite(len) && len > MAX_DOWNLOAD_BYTES) {
+        throw new GithubRepoError(
+          "too_large",
+          "Download exceeds 60 MB limit",
+        );
+      }
+    }
     const arr = new Uint8Array(await res.arrayBuffer());
+    if (arr.byteLength > MAX_DOWNLOAD_BYTES) {
+      throw new GithubRepoError("too_large", "Download exceeds 60 MB limit");
+    }
     return Buffer.from(arr);
   } catch (err) {
     if (err instanceof GithubRepoError) throw err;
@@ -147,7 +171,14 @@ export function parseRepoUrl(url: string): ParsedRepoUrl {
     throw new GithubRepoError("invalid_input", "Invalid GitHub repository path");
   }
   const [owner, repo, maybeTree, ref] = parts;
-  if (!owner || !repo || !OWNER_REPO.test(owner) || !OWNER_REPO.test(repo)) {
+  if (
+    !owner ||
+    !repo ||
+    !OWNER_REPO.test(owner) ||
+    !OWNER_REPO.test(repo) ||
+    isOnlyDots(owner) ||
+    isOnlyDots(repo)
+  ) {
     throw new GithubRepoError("invalid_input", "Invalid owner or repository name");
   }
   if (parts.length === 2) {
@@ -214,7 +245,16 @@ export async function downloadTarball(
   );
 }
 
-export type SbomPackage = { name: string; version?: string };
+export type SbomPackage = {
+  purl: string;
+  ecosystem: RepoEcosystem;
+  name: string;
+  version: string;
+};
+
+function isOnlyDots(value: string): boolean {
+  return /^\.+$/.test(value);
+}
 
 export async function getDependencyGraphSbom(
   owner: string,
@@ -228,12 +268,17 @@ export async function getDependencyGraphSbom(
       SbomSchema,
     );
     const pkgs = data.sbom?.packages ?? [];
-    return pkgs
-      .map((p) => ({
-        name: p.name ?? "",
-        version: p.versionInfo,
-      }))
-      .filter((p) => p.name.length > 0);
+    const out: SbomPackage[] = [];
+    for (const p of pkgs) {
+      const purl = p.externalRefs?.find(
+        (r) => r.referenceType === "purl",
+      )?.referenceLocator;
+      if (!purl) continue;
+      const parsed = fromPurl(purl);
+      if (!parsed) continue;
+      out.push({ purl, ...parsed });
+    }
+    return out;
   } catch (err) {
     if (err instanceof GithubRepoError && err.code === "not_found") {
       return [];

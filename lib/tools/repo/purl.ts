@@ -1,5 +1,11 @@
 import type { RepoEcosystem } from "./types";
 
+export type ParsedPurl = {
+  ecosystem: RepoEcosystem;
+  name: string;
+  version: string;
+};
+
 /** Package URL encoding per CycloneDX / OSV conventions. */
 export function toPurl(
   ecosystem: RepoEcosystem,
@@ -26,6 +32,50 @@ export function toPurl(
     default:
       return `pkg:generic/${encodeURIComponent(name)}@${v}`;
   }
+}
+
+/** Decode a Package URL into ecosystem coordinates. */
+export function fromPurl(purl: string): ParsedPurl | null {
+  if (!purl.startsWith("pkg:")) return null;
+  const rest = purl.slice(4);
+  const at = rest.lastIndexOf("@");
+  if (at <= 0) return null;
+  const version = decodeURIComponent(rest.slice(at + 1));
+  const ecoAndName = rest.slice(0, at);
+  const slash = ecoAndName.indexOf("/");
+  if (slash < 0) return null;
+  const ecoRaw = ecoAndName.slice(0, slash).toLowerCase();
+  const nameRaw = ecoAndName.slice(slash + 1);
+
+  if (ecoRaw === "maven") {
+    const lastSlash = nameRaw.lastIndexOf("/");
+    if (lastSlash < 0) return null;
+    const group = decodeURIComponent(nameRaw.slice(0, lastSlash));
+    const artifact = decodeURIComponent(nameRaw.slice(lastSlash + 1));
+    return { ecosystem: "maven", name: `${group}:${artifact}`, version };
+  }
+  if (ecoRaw === "npm") {
+    const decoded = decodeURIComponent(nameRaw.replace(/%2F/gi, "/"));
+    const name = decoded.includes("/")
+      ? decoded
+      : decodeURIComponent(nameRaw);
+    return { ecosystem: "npm", name, version };
+  }
+  if (ecoRaw === "pypi") {
+    return {
+      ecosystem: "pypi",
+      name: decodeURIComponent(nameRaw),
+      version,
+    };
+  }
+  if (ecoRaw === "golang" || ecoRaw === "go") {
+    return {
+      ecosystem: "go",
+      name: decodeURIComponent(nameRaw),
+      version,
+    };
+  }
+  return null;
 }
 
 function splitMaven(name: string): [string, string] {

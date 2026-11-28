@@ -53,6 +53,7 @@ export type IntakeRelease = {
   path: string;
   components: IntakeComponent[];
   unresolved: DirectDep[];
+  excludedDevOrTest: DirectDep[];
 };
 
 export type IntakeResult = {

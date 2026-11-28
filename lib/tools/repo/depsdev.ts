@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { IntelCacheStore } from "@/lib/infra/cache";
 
 import { toPurl } from "./purl";
@@ -14,15 +16,37 @@ const SYSTEM: Record<RepoEcosystem, string> = {
   go: "GO",
 };
 
-type DepsDevNode = {
-  versionKey: { system: string; name: string; version: string };
-  relation: string;
-};
+const DepsDevResponseSchema = z.object({
+  nodes: z.array(
+    z.object({
+      versionKey: z.object({
+        system: z.string(),
+        name: z.string(),
+        version: z.string(),
+      }),
+      relation: z.string(),
+      errors: z.array(z.unknown()).optional(),
+      bundled: z.boolean().optional(),
+    }),
+  ),
+  edges: z
+    .array(
+      z.object({
+        fromNode: z.number(),
+        toNode: z.number(),
+      }),
+    )
+    .default([]),
+  error: z.string().optional(),
+});
 
-type DepsDevResponse = {
-  nodes: DepsDevNode[];
-  edges: { fromNode: number; toNode: number }[];
-};
+export type DepsDevResponse = z.infer<typeof DepsDevResponseSchema>;
+
+export function parseDepsDevResponse(raw: unknown): DepsDevResponse | null {
+  const parsed = DepsDevResponseSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  return parsed.data;
+}
 
 export type DepsDevFetch = typeof fetch;
 
@@ -40,6 +64,7 @@ async function fetchDeps(
   ecosystem: RepoEcosystem,
   name: string,
   version: string,
+  warnings: string[],
 ): Promise<DepsDevResponse | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -48,7 +73,13 @@ async function fetchDeps(
       signal: controller.signal,
     });
     if (!res.ok) return null;
-    return (await res.json()) as DepsDevResponse;
+    const raw: unknown = await res.json();
+    const data = parseDepsDevResponse(raw);
+    if (!data) {
+      warnings.push(`deps.dev invalid response for ${name}@${version}`);
+      return null;
+    }
+    return data;
   } catch {
     return null;
   } finally {
@@ -110,7 +141,7 @@ export function mapDepsDevResponse(
   for (const node of data.nodes) {
     const eco = ecosystemFromSystem(node.versionKey.system);
     if (!eco) continue;
-  if (node.versionKey.name === rootName && node.relation === "SELF") continue;
+    if (node.versionKey.name === rootName && node.relation === "SELF") continue;
     const relation =
       node.relation === "SELF" || node.relation === "DIRECT"
         ? "direct"
@@ -153,12 +184,24 @@ export async function resolveTree(
   const fetchFn = deps.fetch ?? fetch;
   const key = cacheKey(dep.ecosystem, dep.name, dep.version);
   if (deps.cache) {
-    const hit = await deps.cache.get<DepsDevResponse>(key);
-    if (hit) return mapDepsDevResponse(hit, dep);
+    const hit = await deps.cache.get<unknown>(key);
+    if (hit) {
+      const data = parseDepsDevResponse(hit);
+      if (data) return mapDepsDevResponse(data, dep);
+      warnings.push(`deps.dev cached invalid response for ${dep.name}@${dep.version}`);
+    }
   }
-  const data = await fetchDeps(fetchFn, dep.ecosystem, dep.name, dep.version);
+  const data = await fetchDeps(
+    fetchFn,
+    dep.ecosystem,
+    dep.name,
+    dep.version,
+    warnings,
+  );
   if (!data) {
-    warnings.push(`deps.dev failed for ${dep.name}@${dep.version}`);
+    if (!warnings.some((w) => w.includes("deps.dev invalid"))) {
+      warnings.push(`deps.dev failed for ${dep.name}@${dep.version}`);
+    }
     return [
       {
         ecosystem: dep.ecosystem,

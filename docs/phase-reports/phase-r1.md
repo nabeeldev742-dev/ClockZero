@@ -40,3 +40,18 @@ npm run typecheck && npm run lint && npm test && npm run build
 ## Open for R2
 
 Wire intake into `POST /api/runs`, persistence (`repo_files`), `SnapshotCodeSource`, and repo-shaped scenarios per `docs/CURSOR_REPO_PLAN.md` Session R2.
+## Validation by Claude Code (29 Nov 2026)
+
+Initial review found six gaps (decompression bomb, pax paths, dot-only repo names, test/dev deps, deps.dev Zod, SBOM
+purls). All fixed in commit `fix(repo): validation findings 1–6`:
+
+| # | Fix | Test |
+|---|---|---|
+| 1 | `gunzipSync` capped at 200 MB → `error: "archive too large"`; tarball download capped at 60 MB (Content-Length + body) | `tar.test.ts`, `github.test.ts` |
+| 2 | Pax `x` headers parse `path=` and apply to the next entry; `g` still skipped | `tar.test.ts` (synthetic pax tarball) |
+| 3 | Reject owner/repo names matching `/\.+/` | `github.test.ts` |
+| 4 | `parseManifests` returns `{ direct, excludedDevOrTest }`; npm/gradle/maven rules per spec; wired on `IntakeRelease` | `manifests.test.ts` |
+| 5 | Zod schema for deps.dev; invalid/missing `edges` defaults to `[]`; invalid → warning + fallback direct dep | `depsdev.test.ts` |
+| 6 | SBOM packages from `externalRefs` purl via `fromPurl`; no ecosystem guessing | `github.test.ts` |
+
+**Re-verified:** typecheck, lint, **144 tests**, build green.
