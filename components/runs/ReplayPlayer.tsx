@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { filterReplayPayload } from "@/lib/shared/replay-filter";
+import {
+  filterReplayPayload,
+  replayGapDelayMs,
+} from "@/lib/shared/replay-filter";
 import type { ReplayRecording } from "@/lib/shared/replay-types";
 
 import { InvestigationView } from "./InvestigationView";
@@ -51,11 +54,10 @@ export function ReplayPlayer({
     const cur = index >= 0 ? recording.events[index] : undefined;
     const nxt = recording.events[next];
     if (!nxt) return;
-    const delay =
-      cur && nxt
-        ? Math.max(0, (Date.parse(nxt.at) - Date.parse(cur.at)) / speed)
-        : 0;
-    const id = setTimeout(() => setIndex(next), Math.min(delay, 30_000));
+    const delay = nxt
+      ? replayGapDelayMs(cur?.at, nxt.at, speed)
+      : 0;
+    const id = setTimeout(() => setIndex(next), delay);
     timers.current.push(id);
   }, [
     clearTimers,
@@ -90,7 +92,8 @@ export function ReplayPlayer({
         ← Landing
       </Link>
       {" · "}
-      Replay — no API calls. Confirm and approve actions below are stored only in this browser.
+      Replay — no API calls. Waiting time between steps is shortened. Confirm and
+      approve actions below are stored only in this browser.
     </p>
     <InvestigationView
       data={data}

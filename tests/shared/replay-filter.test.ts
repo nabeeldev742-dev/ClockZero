@@ -4,6 +4,8 @@ import type { ChainEvent } from "@/lib/shared/events";
 import {
   collectRevealedIds,
   filterReplayPayload,
+  replayGapDelayMs,
+  REPLAY_MAX_GAP_MS_AT_1X,
 } from "@/lib/shared/replay-filter";
 import type { ApiEventsPayload } from "@/lib/shared/ui-types";
 
@@ -61,6 +63,30 @@ const snapshot: Omit<ApiEventsPayload, "events"> = {
     },
   ],
 };
+
+describe("replay gap delay", () => {
+  const t0 = "2026-01-01T00:00:00.000Z";
+  const t10m = "2026-01-01T00:10:00.000Z";
+
+  it("caps long gaps at 1×", () => {
+    expect(replayGapDelayMs(t0, t10m, 1)).toBe(REPLAY_MAX_GAP_MS_AT_1X);
+  });
+
+  it("scales cap with playback speed", () => {
+    expect(replayGapDelayMs(t0, t10m, 2)).toBe(REPLAY_MAX_GAP_MS_AT_1X / 2);
+    expect(replayGapDelayMs(t0, t10m, 4)).toBe(REPLAY_MAX_GAP_MS_AT_1X / 4);
+  });
+
+  it("preserves short gaps under the cap", () => {
+    const t500ms = "2026-01-01T00:00:00.500Z";
+    expect(replayGapDelayMs(t0, t500ms, 1)).toBe(500);
+    expect(replayGapDelayMs(t0, t500ms, 2)).toBe(250);
+  });
+
+  it("first event has no wait", () => {
+    expect(replayGapDelayMs(undefined, t0, 1)).toBe(0);
+  });
+});
 
 describe("replay filter", () => {
   it("hides claims until claim.proposed", () => {

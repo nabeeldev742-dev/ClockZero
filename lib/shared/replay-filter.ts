@@ -1,6 +1,22 @@
 import type { ChainEvent } from "./events";
 import type { ApiEventsPayload } from "./ui-types";
 
+/** Max idle ms between consecutive events at 1× playback (also divided by speed). */
+export const REPLAY_MAX_GAP_MS_AT_1X = 1000;
+
+/** Delay before showing the next event: original gap ÷ speed, capped so long live pauses stay watchable. */
+export function replayGapDelayMs(
+  prevAtISO: string | undefined,
+  nextAtISO: string,
+  speed: number,
+): number {
+  if (!prevAtISO || speed <= 0) return 0;
+  const raw = Math.max(0, Date.parse(nextAtISO) - Date.parse(prevAtISO));
+  const scaled = raw / speed;
+  const cap = REPLAY_MAX_GAP_MS_AT_1X / speed;
+  return Math.min(scaled, cap);
+}
+
 export type RevealedIds = {
   claimIds: Set<string>;
   reportIds: Set<string>;
