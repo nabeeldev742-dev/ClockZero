@@ -26,6 +26,15 @@ build creates, so it is not a working mitigation. The file now strips `JndiLooku
 technical correctness is fixed. Other fixes from A #1: report ids were not persisted (event ↔ row mismatch);
 Auditor now sees engine facts (decisions, clock, fleet); Verifier told what other releases already ship.
 
+**Spec deviation (schemas, §11.3):** free-text length limits raised (claim statement 400→1000, audit reason
+300→1000, plan task/reason 200→500, Coordinator rationale 500→1000, release summary 300→600, change summary
+400→1000). In run A #4 a thorough 300+ char Auditor reason failed schema validation and stopped the run; a hard
+limit on an explanation should never fail an investigation. Prompts still ask for brevity.
+
+| A #2 | $0.469 | 5/6; ServiceTool "undetermined": final call saw ids, not file contents → ledger now carries excerpts; final-report date before early warning → clock counts from max(awareness, fix) |
+| A #3 | $0.025 | Intel JSON invalid twice → tolerant JSON extraction + error snippet |
+| A #4 | $0.204 | ServiceTool now correct (inline mitigation found). Auditor reason > 300 chars failed the step → limits raised |
+
 ## Phase 0 implementation (28 Nov 2026)
 
 - Next.js 15 App Router scaffold, layer ESLint config, LLM split (`llm.ts` / `llm-core.ts`), Neon Drizzle client stub, `/api/health`, `scripts/smoke.ts`, `check-secrets.sh`, Vitest scaffold, security headers + Vercel file tracing in `next.config.ts`.
@@ -88,6 +97,18 @@ Checked from the dev machine against live public endpoints.
 - **Verified:** `npm run typecheck && npm run lint && npm test` — **106 tests** green; no LLM calls.
 - Report: `docs/phase-reports/phase-4a.md`.
 - **Next:** Phase 4b — record replays, replay player, enable landing replay buttons.
+
+## Phase 4b implementation (28 Nov 2026)
+
+- `scripts/record-replay.ts` + `lib/shared/replay-filter.ts` (progressive reveal during playback).
+- `GET /api/replays/:scenario` serves `data/replays/<scenario>.json`.
+- `/replay/[scenario]` player (1×/2×/4×) shares `InvestigationView` with live room; confirm/approve local-only in replay.
+- Landing enables replay links when a recording file exists; otherwise “Recording coming soon”.
+- Live room fixes: step-failed banner only on failed runs; JSON parse guarded in step loop.
+- **Verified:** typecheck, lint, **109 tests**, `npm run build` (Turbopack still warns on `lib/tools/code-path.ts` — tools frozen).
+- `record-replay` smoke: wrote 121-event JSON from latest DB run (not committed as official replay).
+- Report: `docs/phase-reports/phase-4b.md`.
+- **Next:** commit `log4shell.json` + `no-false-alarm.json` from assert-passing runs; Vercel `LIVE_MODE`.
 
 ## Phase 2 implementation (28 Nov 2026)
 
