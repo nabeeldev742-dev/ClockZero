@@ -52,17 +52,20 @@ export function LandingPage() {
   const liveOff = health?.liveMode !== true;
 
   return (
-    <main className="mx-auto min-h-screen max-w-3xl px-4 py-12">
-      <h1 className="text-3xl font-bold tracking-tight md:text-4xl">
+    <main className="mx-auto min-h-screen max-w-3xl px-cz-4 py-cz-8">
+      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-400">
+        EU CRA incident command
+      </p>
+      <h1 className="text-gradient-hero mt-3 text-3xl font-bold tracking-tight md:text-5xl">
         Every second counts. Every claim needs proof.
       </h1>
-      <p className="mt-4 text-lg text-neutral-700 dark:text-neutral-300">
+      <p className="mt-cz-4 text-lg text-slate-300">
         When a vulnerability is exploited, the EU gives manufacturers 24 hours to
         report it. ClockZero&apos;s agents investigate your code and tell you, with
         evidence, which releases are affected and what to file.
       </p>
 
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+      <div className="mt-cz-8 flex flex-col gap-cz-3 sm:flex-row sm:flex-wrap">
         <ReplayButton
           primary
           label="Run the Log4Shell drill"
@@ -78,11 +81,11 @@ export function LandingPage() {
           type="button"
           disabled={liveOff || liveBusy}
           onClick={() => void startLive()}
-          className="rounded-lg border border-neutral-800 bg-neutral-900 px-4 py-3 text-left text-white focus-visible:ring-2 focus-visible:ring-blue-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-neutral-200 dark:bg-neutral-100 dark:text-neutral-900"
+          className="btn-premium btn-premium-primary disabled:cursor-not-allowed disabled:opacity-50"
           aria-describedby={liveOff ? "live-off" : undefined}
         >
           Run live
-          <span className="mt-1 block text-sm font-normal opacity-90">
+          <span className="mt-1 block text-sm font-normal text-slate-300">
             {liveOff
               ? "Live mode is off on this deployment"
               : "Up to 3 live runs per day per network"}
@@ -90,17 +93,17 @@ export function LandingPage() {
         </button>
       </div>
       {liveOff && (
-        <p id="live-off" className="mt-2 text-sm text-neutral-600">
+        <p id="live-off" className="mt-2 text-sm text-slate-400">
           Enable LIVE_MODE on the server to run a real investigation.
         </p>
       )}
       {liveMsg && (
-        <p className="mt-2 text-sm text-amber-800 dark:text-amber-200" role="alert">
+        <p className="mt-2 text-sm text-amber-200" role="alert">
           {liveMsg}
         </p>
       )}
 
-      <aside className="mt-10 rounded-lg border border-neutral-200 bg-neutral-50 p-4 text-sm dark:border-neutral-700 dark:bg-neutral-900">
+      <aside className="glass-panel fact-strip mt-10 p-cz-4 text-sm text-slate-300">
         <ul className="space-y-2">
           <li>24 h early warning · 72 h notification under the EU Cyber Resilience Act</li>
           <li>Fines up to €15M or 2.5% of turnover (see About)</li>
@@ -111,7 +114,7 @@ export function LandingPage() {
         </ul>
         <Link
           href="/about"
-          className="mt-3 inline-block font-medium text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-300"
+          className="mt-3 inline-block font-medium text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
         >
           Sources &amp; methodology →
         </Link>
@@ -139,34 +142,25 @@ function ReplayButton({
     return (
       <Link
         href={href}
-        className={`rounded-lg border px-4 py-3 text-left focus-visible:ring-2 focus-visible:ring-blue-600 ${
-          primary
-            ? "border-blue-700 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/50"
-            : "border-neutral-300 dark:border-neutral-600"
+        className={`btn-premium block min-w-[12rem] ${
+          primary ? "btn-premium-primary" : ""
         }`}
       >
         {label}
-        <span className="mt-1 block text-sm text-neutral-600 dark:text-neutral-400">
-          {hint}
-        </span>
+        <span className="mt-1 block text-sm text-slate-400">{hint}</span>
       </Link>
     );
   }
 
   return (
     <div
-      className={`rounded-lg border px-4 py-3 text-left opacity-80 ${
-        primary
-          ? "border-blue-700 bg-blue-50 dark:border-blue-400 dark:bg-blue-950/50"
-          : "border-neutral-300 dark:border-neutral-600"
+      className={`btn-premium min-w-[12rem] opacity-80 ${
+        primary ? "btn-premium-primary" : ""
       }`}
       aria-describedby="replay-hint"
     >
       {label}
-      <span
-        id="replay-hint"
-        className="mt-1 block text-sm text-neutral-600 dark:text-neutral-400"
-      >
+      <span id="replay-hint" className="mt-1 block text-sm text-slate-400">
         {hint}
       </span>
     </div>
