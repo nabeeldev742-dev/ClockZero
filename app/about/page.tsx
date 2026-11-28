@@ -2,13 +2,13 @@ import Link from "next/link";
 
 export default function AboutPage() {
   return (
-    <main className="mx-auto max-w-3xl px-4 py-12">
-      <Link href="/" className="text-sm text-blue-700 underline">
+    <main className="cz-shell mx-auto max-w-3xl px-8 py-12 text-cz-text">
+      <Link href="/" className="cz-link text-sm">
         ← Home
       </Link>
-      <h1 className="mt-4 text-3xl font-bold">About ClockZero</h1>
+      <h1 className="mt-4 font-display text-3xl font-bold">About ClockZero</h1>
 
-      <section className="mt-8 space-y-4 text-neutral-800 dark:text-neutral-200">
+      <section className="mt-8 space-y-4 text-cz-secondary">
         <h2 className="text-xl font-semibold">Problem</h2>
         <p>
           Under the EU Cyber Resilience Act, manufacturers must show which product

@@ -9,25 +9,29 @@ export default {
   theme: {
     extend: {
       colors: {
-        background: "var(--background)",
-        foreground: "var(--foreground)",
-        panel: "var(--panel)",
-        status: {
-          accepted: "var(--status-accepted)",
-          rejected: "var(--status-rejected)",
-          needs: "var(--status-needs)",
-          simulated: "var(--status-simulated)",
-          engine: "var(--status-engine)",
-          reportable: "var(--status-reportable)",
+        cz: {
+          bg: "var(--cz-bg)",
+          text: "var(--cz-text)",
+          secondary: "var(--cz-text-secondary)",
+          muted: "var(--cz-text-muted)",
+          border: "var(--cz-border)",
+          ember: "var(--cz-ember)",
+          agent: "var(--cz-agent-blue)",
+          rose: "var(--cz-auditor-rose)",
+          law: "var(--cz-law-ember)",
+          ivory: "var(--cz-human-ivory)",
+          verified: "var(--cz-verified)",
+          simulated: "var(--cz-simulated)",
+          contested: "var(--cz-contested)",
         },
       },
-      spacing: {
-        "cz-1": "var(--spacing-1)",
-        "cz-2": "var(--spacing-2)",
-        "cz-3": "var(--spacing-3)",
-        "cz-4": "var(--spacing-4)",
-        "cz-6": "var(--spacing-6)",
-        "cz-8": "var(--spacing-8)",
+      borderRadius: {
+        cz: "var(--cz-radius)",
+      },
+      fontFamily: {
+        display: ["var(--font-space-grotesk)", "system-ui", "sans-serif"],
+        sans: ["var(--font-inter)", "system-ui", "sans-serif"],
+        mono: ["var(--font-jetbrains-mono)", "ui-monospace", "monospace"],
       },
     },
   },
