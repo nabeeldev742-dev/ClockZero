@@ -11,6 +11,7 @@ type Props = {
   clocks: ApiRunSummary["clocks"];
   decisions: DecisionView[];
   reportableReleases: string[];
+  interaction?: "live" | "replay";
   onConfirm?: () => void;
 };
 
@@ -32,6 +33,7 @@ export function ClocksPanel({
   clocks,
   decisions,
   reportableReleases,
+  interaction = "live",
   onConfirm,
 }: Props) {
   const [awarenessName, setAwarenessName] = useState("");
@@ -43,6 +45,12 @@ export function ClocksPanel({
     name: string,
     at: string,
   ) => {
+    if (interaction === "replay") {
+      setConfirmMsg(
+        `${field} confirmed locally (replay only — not saved to the server).`,
+      );
+      return;
+    }
     const res = await fetch(`/api/runs/${runId}/confirm`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
