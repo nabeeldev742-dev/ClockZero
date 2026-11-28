@@ -1,4 +1,5 @@
 import { deterministicVex } from "@/lib/domain/vex";
+import type { ScenarioConfig } from "./scenario-types";
 import type { ClaimRow } from "./types";
 import { earlierReleasesOfProduct } from "./scenario";
 
@@ -19,19 +20,28 @@ export function releaseHasE1(
 export function globalE2(claims: ClaimRow[], cve: string): boolean {
   return claims.some(
     (c) =>
-      c.status === "accepted" &&
-      c.type === "KNOWN_EXPLOITED" &&
-      c.cve === cve,
+      c.status === "accepted" && c.type === "KNOWN_EXPLOITED" && c.cve === cve,
   );
 }
 
 export function buildEngineVexClaims(input: {
+  scenario: ScenarioConfig;
   cve: string;
   releaseIds: string[];
   claims: ClaimRow[];
-  sbomEvidenceId: (releaseId: string) => string | null;
+  /** Does the release's SBOM contain the vulnerable package at any version? */
+  packagePresent: (releaseId: string) => boolean;
+  /** SBOM evidence id for the release; the engine records one if Intel did not. */
+  sbomEvidenceId: (releaseId: string) => string;
 }): Omit<ClaimRow, "id" | "status">[] {
   const e2 = globalE2(input.claims, input.cve);
+  // A KNOWN_EXPLOITED claim that is not accepted (yet) must not freeze E1 releases as "not investigated":
+  // wait for Intel to be re-run instead of writing under_investigation.
+  const e2Unsettled =
+    !e2 &&
+    input.claims.some(
+      (c) => c.type === "KNOWN_EXPLOITED" && c.cve === input.cve,
+    );
   const out: Omit<ClaimRow, "id" | "status">[] = [];
 
   for (const releaseId of input.releaseIds) {
@@ -44,10 +54,11 @@ export function buildEngineVexClaims(input: {
     }
 
     const hasE1 = releaseHasE1(releaseId, input.claims, input.cve);
-    const packagePresent = hasE1;
-    const earlierWithE1 = earlierReleasesOfProduct(releaseId).some((r) =>
-      releaseHasE1(r, input.claims, input.cve),
-    );
+    const packagePresent = hasE1 || input.packagePresent(releaseId);
+    const earlierWithE1 = earlierReleasesOfProduct(
+      input.scenario,
+      releaseId,
+    ).some((r) => releaseHasE1(r, input.claims, input.cve));
 
     const verdict = deterministicVex({
       packagePresent,
@@ -57,8 +68,9 @@ export function buildEngineVexClaims(input: {
     });
 
     if (verdict === "investigate") continue;
+    if (verdict.vex === "under_investigation" && e2Unsettled) continue;
 
-    const evId = input.sbomEvidenceId(releaseId) ?? "EV-0001";
+    const evId = input.sbomEvidenceId(releaseId);
     out.push({
       agent: "engine",
       type: "EXPOSURE",

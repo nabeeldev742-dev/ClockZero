@@ -9,8 +9,10 @@ import { compute as computeClocks } from "@/lib/domain/clock";
 import { assertScenario } from "./assert-scenario";
 import { csafFromSnapshot } from "./csaf-export";
 import { createInvestigationRun } from "./create-run";
+import { createRepoInvestigationRun } from "./create-repo-run";
 import { latestReports } from "./reports";
 import { executeRunStep } from "./step";
+import { getScenario, isDemoScenarioId } from "./scenario";
 import type { RunSnapshot } from "./types";
 
 const ORG = "nordwerk";
@@ -19,11 +21,17 @@ export function getRunRepository() {
   return createDrizzleRunRepository();
 }
 
-export async function apiCreateRun(body: {
-  scenario: string;
-  mode: "live" | "replay";
-  clientIp: string;
-}) {
+export async function apiCreateRun(
+  body:
+    | { scenario: string; mode: "live" | "replay"; clientIp: string }
+    | {
+        mode: "live";
+        repoUrl: string;
+        cve: string;
+        ref?: string;
+        clientIp: string;
+      },
+) {
   if (body.mode === "live" && !liveModeOn()) {
     return { error: { code: "live_off", message: "LIVE_MODE is off" }, status: 503 as const };
   }
@@ -39,6 +47,34 @@ export async function apiCreateRun(body: {
   }
 
   const repo = getRunRepository();
+
+  if ("repoUrl" in body) {
+    const result = await createRepoInvestigationRun(repo, {
+      orgId: ORG,
+      repoUrl: body.repoUrl,
+      cve: body.cve,
+      mode: "live",
+      ref: body.ref,
+    });
+    if ("error" in result) {
+      const status =
+        result.error.code === "rate_limited"
+          ? 429
+          : result.error.code === "private" ||
+              result.error.code === "too_large" ||
+              result.error.code === "no_manifests" ||
+              result.error.code === "invalid_input"
+            ? 400
+            : 400;
+      return { error: result.error, status: status as 400 | 429 };
+    }
+    return {
+      runId: result.runId,
+      cached: result.cached,
+      status: 201 as const,
+    };
+  }
+
   const run = await createInvestigationRun(repo, {
     orgId: ORG,
     scenario: body.scenario,
@@ -67,15 +103,8 @@ export async function apiRunStep(runId: string) {
 }
 
 function matrixCells(snap: RunSnapshot) {
-  const releases = [
-    "nw-gateway@3.1",
-    "nw-gateway@3.2",
-    "nw-servicetool@1.4",
-    "nw-servicetool@1.5",
-    "nw-portal@2.0",
-    "nw-portal@2.1",
-  ];
-  return releases.map((releaseId) => {
+  const scenario = getScenario(snap.run);
+  return scenario.releaseIds.map((releaseId) => {
     const decision = snap.decisions.find((d) => d.releaseId === releaseId);
     const exposure = snap.claims.find(
       (c) =>
@@ -113,6 +142,7 @@ export async function apiEvents(runId: string, after = 0) {
           ),
         }
       : null;
+  const scenario = getScenario(snap.run);
   return {
     events,
     run: {
@@ -127,8 +157,11 @@ export async function apiEvents(runId: string, after = 0) {
     reports: latestReports(snap),
     plan: snap.run.plan,
     cve: snap.run.cve,
-    scenario: snap.run.scenario,
+    scenario: isDemoScenarioId(snap.run.scenario)
+      ? snap.run.scenario
+      : scenario.id,
     mode: snap.run.mode,
+    repo: scenario.repo ?? null,
     matrix: matrixCells(snap),
     status: 200 as const,
   };

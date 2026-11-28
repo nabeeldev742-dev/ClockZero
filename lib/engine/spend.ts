@@ -15,6 +15,16 @@ export function liveModeOn(): boolean {
   return process.env.LIVE_MODE === "on";
 }
 
+export function runSpendCapUsd(): number {
+  const raw = process.env.RUN_SPEND_CAP_USD;
+  const n = raw ? Number.parseFloat(raw) : 1;
+  return Number.isFinite(n) ? n : 1;
+}
+
+export function overRunSpendCap(runSpendUsd: number): boolean {
+  return runSpendUsd >= runSpendCapUsd();
+}
+
 /** Compare cap against gateway spend when live; fall back to estimated sum. */
 export async function overSpendCap(
   estimatedSumUsd: number,
