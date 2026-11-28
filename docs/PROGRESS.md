@@ -8,6 +8,24 @@
 - **Verified:** `npm run typecheck && npm run lint && npm test` — **63 tests** green; seed run twice — counts unchanged.
 - Report: `docs/phase-reports/phase-1.md`.
 
+## Phase 3B live runs (28 Nov 2026)
+
+| Run | Real cost | Result |
+|---|---|---|
+| B #1 | $0.137 | Intel no tool calls; engine VEX without OSV evidence; Investigator without E2; Intel JSON truncated → fixed |
+| B #2 | ~$0.03 | Coordinator left `releaseIds` empty → Verifier crash loop ($0, no model calls) → fixed |
+| B #3 | $0.025 | Correct VEX/decisions; plan had no reporting → safety net + explicit pipeline in prompt |
+| B #4 | $0.133 | Auditor lacked release labels / KEV citation; re-draft unaudited → fixed |
+| B #5 | $0.122 | **ASSERT PASS**; found sentence-id collision across drafts → fixed |
+| A #1 | $0.520 | 5/6 releases correct, INC-0007 + clock + rejection/re-plan all worked. ServiceTool 1.4 "affected" |
+
+**Spec deviation (data): `data/code/nw-servicetool/1.4/build.gradle`.** In run A #1 the Investigator correctly
+pointed out that the spec's `stripJndiLookup` task edits `build/libs/log4j-core-2.14.1.jar`, a file nothing in the
+build creates, so it is not a working mitigation. The file now strips `JndiLookup.class` from the fat jar that
+`shadowJar` builds and the installer ships. The intended twist (accepted inline mitigation) is unchanged; only its
+technical correctness is fixed. Other fixes from A #1: report ids were not persisted (event ↔ row mismatch);
+Auditor now sees engine facts (decisions, clock, fleet); Verifier told what other releases already ship.
+
 ## Phase 0 implementation (28 Nov 2026)
 
 - Next.js 15 App Router scaffold, layer ESLint config, LLM split (`llm.ts` / `llm-core.ts`), Neon Drizzle client stub, `/api/health`, `scripts/smoke.ts`, `check-secrets.sh`, Vitest scaffold, security headers + Vercel file tracing in `next.config.ts`.
@@ -59,6 +77,17 @@ Checked from the dev machine against live public endpoints.
 - `scripts/run.ts` with `--assert` and `--record` (live run left to developer).
 - Engine integration tests on hand-written LLM queues — **106 tests** green, no real LLM.
 - Report: `docs/phase-reports/phase-3b.md`.
+
+## Phase 4a implementation (28 Nov 2026)
+
+- Extended `GET /api/runs/:id/events` (additive snapshot fields via `apiEvents()` + `latestReports`).
+- UI types and view builders in `lib/shared/ui-types.ts`, `lib/shared/investigation-view.ts`.
+- Pages: landing `/`, investigation room `/runs/[id]`, reports `/runs/[id]/reports`, `/about`.
+- Shared presentation components under `components/investigation/` (no engine imports).
+- Replay buttons disabled until Phase 4b; no `record-replay` or `/replay` yet.
+- **Verified:** `npm run typecheck && npm run lint && npm test` — **106 tests** green; no LLM calls.
+- Report: `docs/phase-reports/phase-4a.md`.
+- **Next:** Phase 4b — record replays, replay player, enable landing replay buttons.
 
 ## Phase 2 implementation (28 Nov 2026)
 
