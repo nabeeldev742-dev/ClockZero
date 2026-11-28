@@ -1,8 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { gsap } from "gsap";
+import { useEffect, useRef, useState } from "react";
 
-import type { ApiRunSummary, DecisionView } from "@/lib/shared/ui-types";
+import { CountUp } from "@/components/motion/CountUp";
+import { CountdownRoll } from "@/components/motion/CountdownRoll";
+import { useMotionSafe } from "@/components/motion/useMotionSafe";
+import { fleetUnitsForReleases } from "@/lib/shared/fleet-display";
+import { decisionBadgeTone } from "@/lib/shared/investigation-view";
+import type { ApiRunSummary, DecisionView, EvidenceView } from "@/lib/shared/ui-types";
 
 import { Badge } from "./Badge";
 
@@ -11,6 +17,7 @@ type Props = {
   clocks: ApiRunSummary["clocks"];
   decisions: DecisionView[];
   reportableReleases: string[];
+  evidence: EvidenceView[];
   interaction?: "live" | "replay";
   onConfirm?: () => void;
 };
@@ -30,18 +37,10 @@ function DeadlineTimes({ iso }: { iso: string }) {
   const { utc, local } = fmtUtcLocal(iso);
   return (
     <>
-      <span className="block font-mono text-xs">{utc}</span>
-      <span className="block text-xs">Local: {local}</span>
+      <span className="block font-mono text-xs text-slate-300">{utc}</span>
+      <span className="block text-xs text-slate-400">Local: {local}</span>
     </>
   );
-}
-
-function countdownLabel(targetIso: string) {
-  const ms = new Date(targetIso).getTime() - Date.now();
-  if (ms <= 0) return "Due now or overdue";
-  const h = Math.floor(ms / 3_600_000);
-  const m = Math.floor((ms % 3_600_000) / 60_000);
-  return `${h}h ${m}m remaining`;
 }
 
 export function ClocksPanel({
@@ -49,12 +48,42 @@ export function ClocksPanel({
   clocks,
   decisions,
   reportableReleases,
+  evidence,
   interaction = "live",
   onConfirm,
 }: Props) {
   const [awarenessName, setAwarenessName] = useState("");
   const [fixName, setFixName] = useState("");
   const [confirmMsg, setConfirmMsg] = useState<string | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const igniteGlowFor = useRef<string | null>(null);
+  const reduceMotion = useMotionSafe();
+  const igniteKey = clocks?.awarenessAt ?? null;
+
+  const fleetTotal = fleetUnitsForReleases(evidence, reportableReleases);
+
+  useEffect(() => {
+    if (!igniteKey || reduceMotion || igniteGlowFor.current === igniteKey) return;
+    igniteGlowFor.current = igniteKey;
+    const el = panelRef.current;
+    if (!el) return;
+    gsap.fromTo(
+      el,
+      { boxShadow: "0 0 0 rgba(251, 146, 60, 0)" },
+      {
+        boxShadow: "0 0 32px rgba(251, 146, 60, 0.35)",
+        duration: 0.6,
+        ease: "power2.out",
+        yoyo: true,
+        repeat: 1,
+        clearProps: "boxShadow",
+      },
+    );
+  }, [igniteKey, reduceMotion]);
+
+  useEffect(() => {
+    if (!clocks) igniteGlowFor.current = null;
+  }, [clocks]);
 
   const submitConfirm = async (
     field: "awareness" | "fix_available",
@@ -79,18 +108,24 @@ export function ClocksPanel({
   };
 
   return (
-    <section aria-label="Clocks and decisions">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+    <section
+      ref={panelRef}
+      aria-label="Clocks and decisions"
+      className="glass-panel p-cz-4"
+    >
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
         Clocks &amp; decisions
       </h2>
 
       {!clocks ? (
-        <p className="text-sm text-neutral-600">No CRA clock until a reportable release appears.</p>
+        <p className="text-sm text-slate-400">
+          No CRA clock until a reportable release appears.
+        </p>
       ) : (
-        <dl className="space-y-3 text-sm">
+        <dl className="space-y-3 text-sm text-slate-200">
           <div>
             <dt className="font-medium">Awareness</dt>
-            <dd className="text-neutral-600 dark:text-neutral-400">
+            <dd className="text-slate-400">
               <DeadlineTimes iso={clocks.awarenessAt} />
             </dd>
           </div>
@@ -98,18 +133,20 @@ export function ClocksPanel({
             <dt className="font-medium">Early warning (24 h)</dt>
             <dd>
               <DeadlineTimes iso={clocks.deadlines.earlyWarningDue} />
-              <span className="mt-1 block text-neutral-600">
-                {countdownLabel(clocks.deadlines.earlyWarningDue)}
-              </span>
+              <CountdownRoll
+                targetIso={clocks.deadlines.earlyWarningDue}
+                igniteKey={igniteKey}
+              />
             </dd>
           </div>
           <div>
             <dt className="font-medium">Notification (72 h)</dt>
             <dd>
               <DeadlineTimes iso={clocks.deadlines.notificationDue} />
-              <span className="mt-1 block text-neutral-600">
-                {countdownLabel(clocks.deadlines.notificationDue)}
-              </span>
+              <CountdownRoll
+                targetIso={clocks.deadlines.notificationDue}
+                igniteKey={igniteKey}
+              />
             </dd>
           </div>
           {clocks.fixAvailableAt && (
@@ -123,7 +160,7 @@ export function ClocksPanel({
                   <span className="block font-medium">
                     Final report (14 days after max fix / awareness)
                   </span>
-                  <span className="mt-1 block text-neutral-600 dark:text-neutral-400">
+                  <span className="mt-1 block text-slate-400">
                     <DeadlineTimes iso={clocks.deadlines.finalReportDue} />
                   </span>
                 </p>
@@ -132,7 +169,7 @@ export function ClocksPanel({
           )}
 
           <form
-            className="space-y-2 border-t pt-3"
+            className="space-y-2 border-t border-white/10 pt-3"
             onSubmit={(e) => {
               e.preventDefault();
               void submitConfirm("awareness", awarenessName, clocks.awarenessAt);
@@ -143,7 +180,7 @@ export function ClocksPanel({
             </label>
             <input
               id="awareness-name"
-              className="w-full rounded border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-blue-600"
+              className="w-full rounded border border-white/15 bg-black/20 px-2 py-1 text-sm text-slate-100 focus-visible:ring-2 focus-visible:ring-sky-400"
               minLength={2}
               maxLength={60}
               required
@@ -153,7 +190,7 @@ export function ClocksPanel({
             />
             <button
               type="submit"
-              className="rounded bg-neutral-900 px-3 py-1.5 text-sm text-white focus-visible:ring-2 focus-visible:ring-blue-600 dark:bg-neutral-100 dark:text-neutral-900"
+              className="rounded bg-sky-500/25 px-3 py-1.5 text-sm text-slate-100 focus-visible:ring-2 focus-visible:ring-sky-400"
             >
               Confirm awareness
             </button>
@@ -176,7 +213,7 @@ export function ClocksPanel({
               </label>
               <input
                 id="fix-name"
-                className="w-full rounded border px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="w-full rounded border border-white/15 bg-black/20 px-2 py-1 text-sm text-slate-100 focus-visible:ring-2 focus-visible:ring-sky-400"
                 minLength={2}
                 maxLength={60}
                 required
@@ -185,14 +222,14 @@ export function ClocksPanel({
               />
               <button
                 type="submit"
-                className="rounded border border-neutral-400 px-3 py-1.5 text-sm focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="rounded border border-white/20 px-3 py-1.5 text-sm text-slate-200 focus-visible:ring-2 focus-visible:ring-sky-400"
               >
                 Confirm fix available
               </button>
             </form>
           )}
           {confirmMsg && (
-            <p className="text-emerald-700 dark:text-emerald-300" role="status">
+            <p className="text-emerald-300" role="status">
               {confirmMsg}
             </p>
           )}
@@ -202,16 +239,10 @@ export function ClocksPanel({
       <ul className="mt-4 space-y-2 text-sm" aria-label="Decisions per release">
         {decisions.map((d) => (
           <li key={d.releaseId} className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs break-all">{d.releaseId}</span>
-            <Badge
-              tone={
-                d.decision === "REPORTABLE_CANDIDATE"
-                  ? "danger"
-                  : d.decision === "NOT_REPORTABLE_CONTESTED"
-                    ? "warning"
-                    : "neutral"
-              }
-            >
+            <span className="break-all font-mono text-xs text-slate-300">
+              {d.releaseId}
+            </span>
+            <Badge tone={decisionBadgeTone(d.decision)}>
               {d.decision.replace(/_/g, " ")}
             </Badge>
             {d.severeIncidentFlag && (
@@ -222,8 +253,14 @@ export function ClocksPanel({
       </ul>
 
       {reportableReleases.length > 0 && (
-        <p className="mt-3 text-xs text-neutral-600">
-          Fleet breakdown (SIMULATED): see FLEET evidence for{" "}
+        <p className="mt-3 text-xs text-slate-400">
+          Fleet breakdown (SIMULATED):{" "}
+          <CountUp
+            value={fleetTotal}
+            decimals={0}
+            className="font-medium text-slate-200"
+          />{" "}
+          installations across reportable releases — see FLEET evidence for{" "}
           {reportableReleases.join(", ")} in the drawer.
         </p>
       )}

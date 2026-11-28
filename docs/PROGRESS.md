@@ -110,6 +110,15 @@ Checked from the dev machine against live public endpoints.
 - Report: `docs/phase-reports/phase-4b.md`.
 - **Next:** commit `log4shell.json` + `no-false-alarm.json` from assert-passing runs; Vercel `LIVE_MODE`.
 
+## Phase 5a implementation (28 Nov 2026)
+
+- Approved dependency **gsap** for motion; dark “incident command” theme (glass panels, semantic badge tones).
+- GSAP: timeline stagger + rejection fly-back + re-plan pulse; matrix VEX/decision tick; clock panel ignition + countdown roll; evidence drawer slide; spend + fleet count-up.
+- `prefers-reduced-motion` via `useSyncExternalStore` + CSS; no engine/agent/tool changes.
+- **Verified:** typecheck, lint, **113 tests**, `npm run build`.
+- Report: `docs/phase-reports/phase-5a.md`.
+- **Next:** Optional Phase 5b Three.js (lazy, toggle); judging rehearsal on `/replay/log4shell`.
+
 ## Phase 2 implementation (28 Nov 2026)
 
 - Intel tools: OSV (query + vuln), KEV map cache, EPSS, EUVD best-effort, SBOM/fleet from DB, code list/search/read, incidents hook.

@@ -41,11 +41,11 @@ export function InvestigationView({
     .map((d) => d.releaseId);
 
   return (
-    <div className="mx-auto max-w-7xl min-w-0 overflow-x-hidden px-4 py-6">
+    <div className="mx-auto max-w-7xl min-w-0 overflow-x-hidden px-cz-4 py-cz-6">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h1 className="text-xl font-semibold">Investigation room</h1>
-          <p className="text-sm text-neutral-600">
+          <h1 className="text-xl font-semibold text-slate-100">Investigation room</h1>
+          <p className="text-sm text-slate-400">
             {data.scenario} · {data.cve} · Status:{" "}
             <strong>{data.run.status.replace(/_/g, " ")}</strong>
           </p>
@@ -54,7 +54,7 @@ export function InvestigationView({
           {headerExtra}
           <Link
             href={reportsHref}
-            className="rounded border px-3 py-1.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-blue-600"
+            className="glass-panel rounded-lg px-3 py-1.5 text-sm font-medium text-slate-200 focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             View reports →
           </Link>
@@ -63,7 +63,7 @@ export function InvestigationView({
 
       {data.run.status === "paused_budget" && (
         <p
-          className="mb-4 rounded border border-amber-500 bg-amber-50 p-3 text-sm dark:bg-amber-950/40"
+          className="mb-4 rounded border border-amber-400/50 bg-amber-500/10 p-3 text-sm text-amber-100"
           role="alert"
         >
           Live budget cap reached. Resume when budget is available or review partial results.
@@ -98,6 +98,7 @@ export function InvestigationView({
             clocks={data.run.clocks}
             decisions={data.decisions}
             reportableReleases={reportable}
+            evidence={data.evidence}
             interaction={interaction}
             onConfirm={onConfirm}
           />

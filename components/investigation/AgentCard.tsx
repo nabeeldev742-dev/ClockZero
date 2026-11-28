@@ -19,6 +19,14 @@ function verdictTone(verdict: string): "success" | "danger" | "warning" {
   return "danger";
 }
 
+const noteSurface = {
+  danger: "border-red-400/50 bg-red-500/10 text-red-100",
+  warning: "border-amber-400/50 bg-amber-500/10 text-amber-50",
+  success: "border-emerald-400/50 bg-emerald-500/10 text-emerald-50",
+  info: "border-sky-400/40 bg-sky-500/10 text-slate-100",
+  neutral: "border-white/15 bg-white/5 text-slate-200",
+} as const;
+
 export function AgentCard({
   card,
   claims,
@@ -31,23 +39,24 @@ export function AgentCard({
 
   return (
     <article
-      className={`rounded-lg border p-3 shadow-sm motion-safe:transition-shadow ${
+      data-agent={card.isEngine ? "engine" : card.agent}
+      className={`rounded-lg border p-cz-3 motion-safe:transition-shadow ${
         card.isEngine
-          ? "border-neutral-300 bg-neutral-50 dark:border-neutral-600 dark:bg-neutral-900"
-          : "border-neutral-200 bg-white dark:border-neutral-700 dark:bg-neutral-950"
-      } ${blocked ? "border-red-500 ring-1 ring-red-500/30" : ""} ${
+          ? "border-slate-400/35 bg-slate-500/10"
+          : "border-white/12 bg-white/[0.04]"
+      } ${blocked ? "border-red-400/60 ring-1 ring-red-400/30" : ""} ${
         card.working ? "motion-safe:animate-pulse" : ""
       }`}
       aria-live={card.working ? "polite" : undefined}
     >
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold capitalize">
+          <h3 className="text-sm font-semibold capitalize text-slate-100">
             {card.isEngine ? "Engine" : card.agent.replace(/_/g, " ")}
           </h3>
-          <p className="text-xs text-neutral-600 dark:text-neutral-400">{card.role}</p>
+          <p className="text-xs text-slate-400">{card.role}</p>
         </div>
-        <time className="text-xs text-neutral-500" dateTime={card.at}>
+        <time className="text-xs text-slate-500" dateTime={card.at}>
           {new Date(card.at).toLocaleString()}
         </time>
       </header>
@@ -58,20 +67,12 @@ export function AgentCard({
             <li
               key={`${n.kind}-${i}`}
               className={`rounded border px-2 py-1.5 break-words ${
-                n.tone === "danger"
-                  ? "border-red-400 bg-red-50/80 dark:bg-red-950/40"
-                  : n.tone === "warning"
-                    ? "border-amber-400 bg-amber-50/80 dark:bg-amber-950/30"
-                    : n.tone === "success"
-                      ? "border-emerald-400 bg-emerald-50/50"
-                      : "border-neutral-200 bg-neutral-50/50 dark:border-neutral-600 dark:bg-neutral-900/50"
+                noteSurface[n.tone === "danger" ? "danger" : n.tone === "warning" ? "warning" : n.tone === "success" ? "success" : n.tone === "info" ? "info" : "neutral"]
               }`}
             >
               <span className="font-medium">{n.title}</span>
               {n.body && (
-                <p className="mt-1 text-xs leading-relaxed text-neutral-800 dark:text-neutral-200">
-                  {n.body}
-                </p>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">{n.body}</p>
               )}
             </li>
           ))}
@@ -83,17 +84,19 @@ export function AgentCard({
           {card.toolCalls.map((t, i) => (
             <li
               key={`${t.tool}-${i}`}
-              className="rounded border border-neutral-100 px-2 py-1 dark:border-neutral-800"
+              className="rounded border border-white/10 bg-black/10 px-2 py-1"
             >
-              <h4 className="font-mono text-xs font-semibold">{t.tool}</h4>
+              <h4 className="font-mono text-xs font-semibold text-slate-200">
+                {t.tool}
+              </h4>
               {t.toolArgs && (
-                <p className="mt-0.5 break-all font-mono text-[10px] text-neutral-600">
+                <p className="mt-0.5 break-all font-mono text-[10px] text-slate-400">
                   {t.toolArgs}
                 </p>
               )}
               <div className="mt-1 flex flex-wrap gap-2">
                 {t.durationMs !== undefined && (
-                  <span className="text-neutral-500">{t.durationMs} ms</span>
+                  <span className="text-slate-500">{t.durationMs} ms</span>
                 )}
                 {t.ok === false && <Badge tone="danger">Failed</Badge>}
                 {t.fallbackUsed && <Badge tone="warning">Snapshot fallback</Badge>}
@@ -114,22 +117,22 @@ export function AgentCard({
               <li
                 key={id}
                 className={`rounded border px-2 py-1.5 text-sm ${
-                  isRejected ? "border-red-500 bg-red-50/50 dark:bg-red-950/30" : "border-neutral-200"
+                  isRejected
+                    ? "border-red-400/50 bg-red-500/10"
+                    : "border-white/12 bg-white/[0.03]"
                 }`}
               >
-                <div className="font-medium">
+                <div className="font-medium text-slate-100">
                   {claim.type}{" "}
-                  <span className="text-neutral-500">({claim.id})</span>
+                  <span className="text-slate-500">({claim.id})</span>
                 </div>
-                <p className="mt-1 break-words text-neutral-700 dark:text-neutral-300">
-                  {claim.statement}
-                </p>
+                <p className="mt-1 break-words text-slate-300">{claim.statement}</p>
                 <div className="mt-1 flex flex-wrap gap-1">
                   {claim.evidenceIds.map((eid) => (
                     <button
                       key={eid}
                       type="button"
-                      className="rounded focus-visible:ring-2 focus-visible:ring-blue-600"
+                      className="rounded focus-visible:ring-2 focus-visible:ring-sky-400"
                       onClick={() => onEvidenceClick(eid)}
                     >
                       <Badge>{eid}</Badge>
@@ -151,16 +154,16 @@ export function AgentCard({
                 key={v.targetId}
                 className={`rounded border px-2 py-1.5 break-words ${
                   tone === "success"
-                    ? "border-emerald-400 bg-emerald-50/60 text-emerald-950 dark:bg-emerald-950/30 dark:text-emerald-100"
+                    ? "border-emerald-400/50 bg-emerald-500/10 text-emerald-50"
                     : tone === "warning"
-                      ? "border-red-500 bg-red-50 text-red-950 dark:bg-red-950/40 dark:text-red-100"
-                      : "border-red-600 bg-red-50 text-red-950 dark:bg-red-950/40 dark:text-red-100"
+                      ? "border-amber-400/50 bg-amber-500/10 text-amber-50"
+                      : "border-red-400/50 bg-red-500/10 text-red-100"
                 }`}
               >
                 <div className="font-semibold">
                   {v.verdict.replace(/_/g, " ").toUpperCase()} · {v.targetId}
                 </div>
-                <p className="mt-1 text-xs leading-relaxed">{v.reason}</p>
+                <p className="mt-1 text-xs leading-relaxed opacity-90">{v.reason}</p>
                 {v.requiredEvidence && (
                   <p className="mt-1 text-xs font-medium">
                     Needs: {v.requiredEvidence}
@@ -173,7 +176,7 @@ export function AgentCard({
       )}
 
       {card.isEngine && card.engineKinds.length > 0 && (
-        <p className="mt-2 text-xs text-neutral-600 dark:text-neutral-400">
+        <p className="mt-2 text-xs text-slate-400">
           Event kinds: {card.engineKinds.join(", ")}
         </p>
       )}
@@ -182,7 +185,7 @@ export function AgentCard({
         <p className="mt-2 text-sm">
           <Link
             href="#timeline"
-            className="font-medium text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-300"
+            className="font-medium text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
             onClick={() => onReinvestigate(`seq-${card.reinvestigateSeq}`)}
           >
             Follow-up work below ↓

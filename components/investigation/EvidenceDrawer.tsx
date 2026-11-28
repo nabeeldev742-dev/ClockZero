@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { gsap } from "gsap";
+import { useEffect, useRef, useState } from "react";
 
 import type { EvidenceView } from "@/lib/shared/ui-types";
+
+import { useMotionSafe } from "@/components/motion/useMotionSafe";
 
 import { Badge } from "./Badge";
 
@@ -23,6 +26,23 @@ export function EvidenceDrawer({
   releaseFilter,
   onClose,
 }: Props) {
+  const panelRef = useRef<HTMLElement>(null);
+  const reduceMotion = useMotionSafe();
+
+  useEffect(() => {
+    const el = panelRef.current;
+    if (!el || !open) return;
+    if (reduceMotion) {
+      gsap.set(el, { x: 0, opacity: 1 });
+      return;
+    }
+    gsap.fromTo(
+      el,
+      { x: "100%", opacity: 0.6 },
+      { x: 0, opacity: 1, duration: 0.45, ease: "power3.out" },
+    );
+  }, [open, reduceMotion]);
+
   let list = evidence;
   if (focusId) list = evidence.filter((e) => e.id === focusId);
   else if (releaseFilter) {
@@ -35,21 +55,24 @@ export function EvidenceDrawer({
 
   return (
     <aside
-      className="fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-neutral-200 bg-white p-4 shadow-xl dark:border-neutral-700 dark:bg-neutral-950"
+      ref={panelRef}
+      className="glass-panel fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-white/15 p-cz-4 shadow-2xl"
       aria-label="Evidence drawer"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">Evidence</h2>
+        <h2 className="text-lg font-semibold text-slate-100">Evidence</h2>
         <button
           type="button"
-          className="rounded px-2 py-1 text-sm focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="rounded px-2 py-1 text-sm text-slate-300 focus-visible:ring-2 focus-visible:ring-sky-400"
           onClick={onClose}
         >
           Close
         </button>
       </div>
       {releaseFilter && (
-        <p className="mt-1 text-sm text-neutral-600 break-all">Filtered: {releaseFilter}</p>
+        <p className="mt-1 break-all text-sm text-slate-400">
+          Filtered: {releaseFilter}
+        </p>
       )}
       <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto overflow-x-hidden">
         {list.map((ev) => (
@@ -68,10 +91,10 @@ function EvidenceItem({ ev, focused }: { ev: EvidenceView; focused: boolean }) {
   return (
     <li
       className={`rounded border p-3 text-sm ${
-        focused ? "border-blue-600" : "border-neutral-200"
+        focused ? "border-sky-400/60 bg-sky-500/10" : "border-white/12 bg-white/[0.03]"
       }`}
     >
-      <p className="font-mono text-xs font-semibold">{ev.id}</p>
+      <p className="font-mono text-xs font-semibold text-slate-200">{ev.id}</p>
       <div className="mt-1 flex flex-wrap gap-1">
         <Badge>{ev.kind}</Badge>
         <Badge tone="neutral">Reliability {ev.reliability}</Badge>
@@ -83,7 +106,7 @@ function EvidenceItem({ ev, focused }: { ev: EvidenceView; focused: boolean }) {
       <EvidenceLocation location={ev.location} kind={ev.kind} />
       <ExcerptBlock kind={ev.kind} excerpt={ev.excerpt} />
       {ev.sha256 && (
-        <p className="mt-2 font-mono text-[10px] text-neutral-500 break-all">
+        <p className="mt-2 break-all font-mono text-[10px] text-slate-500">
           sha256: {ev.sha256}
         </p>
       )}
@@ -96,11 +119,11 @@ function EvidenceSource({ source }: { source: Record<string, unknown> }) {
   const url = typeof source.url === "string" ? source.url : undefined;
   const retrieved = String(source.retrievedAt ?? "");
   return (
-    <p className="mt-1 text-xs text-neutral-600 break-words">
+    <p className="mt-1 break-words text-xs text-slate-400">
       {url ? (
         <a
           href={url}
-          className="text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600 dark:text-blue-300"
+          className="text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
           rel="noopener noreferrer"
           target="_blank"
         >
@@ -126,7 +149,7 @@ function EvidenceLocation({
   const lines = location.lines as [number, number] | undefined;
   if (!file) return null;
   return (
-    <p className="mt-2 font-mono text-xs font-medium text-neutral-700 dark:text-neutral-300">
+    <p className="mt-2 font-mono text-xs font-medium text-slate-300">
       {file}
       {lines ? ` · lines ${lines[0]}–${lines[1]}` : ""}
       {kind === "CODE" ? " (quoted below)" : ""}
@@ -143,7 +166,7 @@ function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
   return (
     <div className="mt-2 min-w-0">
       <pre
-        className={`max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded border border-neutral-100 bg-neutral-50 p-2 text-xs dark:border-neutral-800 dark:bg-neutral-900 ${
+        className={`max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded border border-white/10 bg-black/30 p-2 text-xs text-slate-200 ${
           isCode ? "font-mono leading-relaxed" : "font-sans"
         }`}
       >
@@ -152,7 +175,7 @@ function ExcerptBlock({ kind, excerpt }: { kind: string; excerpt: string }) {
       {long && (
         <button
           type="button"
-          className="mt-1 text-xs font-medium text-blue-700 underline focus-visible:ring-2 focus-visible:ring-blue-600"
+          className="mt-1 text-xs font-medium text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
           onClick={() => setOpen((o) => !o)}
         >
           {open ? "Show less" : "Show full excerpt"}

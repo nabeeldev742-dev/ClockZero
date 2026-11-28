@@ -301,9 +301,12 @@ export function hasReportableRelease(payload: ApiEventsPayload): boolean {
 
 export function decisionBadgeTone(
   decision: string | null,
-): "neutral" | "danger" | "warning" | "muted" {
+): "neutral" | "danger" | "warning" | "muted" | "reportable" | "accepted" {
   if (!decision) return "muted";
-  if (decision === "REPORTABLE_CANDIDATE") return "danger";
+  if (decision === "REPORTABLE_CANDIDATE") return "reportable";
   if (decision === "NOT_REPORTABLE_CONTESTED") return "warning";
+  if (decision === "NOT_REPORTABLE") {
+    return "accepted";
+  }
   return "neutral";
 }
