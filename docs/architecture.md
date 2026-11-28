@@ -1,116 +1,70 @@
 # ClockZero — Architecture
 
-This document matches the implemented codebase as of Phase 4b (see `docs/phase-reports/`). The normative spec remains `docs/BUILD_SPEC.md`.
+Aligned with the repo after Phase 4b (`docs/phase-reports/`). Normative spec: `docs/BUILD_SPEC.md`.
 
-## Layered design
+## Layers
 
 ```
-Presentation (app/, components/)     →  API routes only (fetch)
-API (app/api/)                     →  lib/engine/* entry points
-Engine (lib/engine/)               →  agents, domain, tools, infra repos
-Agents (lib/agents/)               →  lib/infra/llm + tool fns from engine
-Domain (lib/domain/)               →  pure logic, imports lib/shared only
-Tools (lib/tools/)                 →  HTTP, cache, evidence sink interface
-Infrastructure (lib/infra/)        →  LiteLLM, Neon, ratelimit, spend helpers
-Shared (lib/shared/)               →  Zod schemas, event types, UI view types
+app/, components/  →  fetch app/api only
+app/api/           →  lib/engine/api.ts
+lib/engine/        →  agents, domain, tools, infra/db repositories
+lib/agents/        →  llm + tools (no direct DB)
+lib/domain/        →  pure; lib/shared only
+lib/tools/         →  HTTP, cache, evidence sink
+lib/infra/         →  LiteLLM, Neon, ratelimit, spend
 ```
 
-ESLint `no-restricted-imports` in `eslint.config.mjs` enforces:
+Enforced in `eslint.config.mjs` (`no-restricted-imports`).
 
-- `app/**` and `components/**` must not import engine, infra, tools, or agents (except `app/api/**`).
-- `lib/agents/**` must not import `lib/infra/db`.
-- `lib/domain/**` must not import anything outside `lib/shared`.
+## Live vs replay
 
-## Run lifecycle
+| Mode | Driver | Data |
+|---|---|---|
+| Live | Browser loops `POST /api/runs/:id/step` (`InvestigationRoom.tsx`) | Neon snapshot via `GET .../events` |
+| Replay | `ReplayPlayer` times events from file | `GET /api/replays/:scenario` → `data/replays/*.json` |
 
-```mermaid
-stateDiagram-v2
-  [*] --> created: POST /api/runs
-  created --> running: browser POST /step loop
-  running --> running: more steps
-  running --> paused_budget: spend cap
-  running --> failed: step.failed
-  running --> awaiting_approval: reporting + audits complete
-  awaiting_approval --> completed: optional human approve / confirm
-  paused_budget --> running: cap cleared
-  failed --> running: user Retry (re-drive step loop)
-```
+Replay recording: `scripts/record-replay.ts` (read-only DB). Refuses `status` other than `awaiting_approval` / `completed` or a broken hash chain unless `--out` is set for test exports.
 
-**Live runs:** The investigation room (`components/runs/InvestigationRoom.tsx`) polls `GET /api/runs/:id/events?after=0` every 1.5s and loops `POST /api/runs/:id/step` until status is terminal (`runIsActive` in `lib/shared/investigation-view.ts`). Closing the tab pauses; refresh resumes with the same run id.
+## Step algorithm (`lib/engine/step.ts`)
 
-**Replay runs:** `GET /api/replays/:scenario` serves JSON recorded by `scripts/record-replay.ts`. `ReplayPlayer` advances events with original relative timing (1×/2×/4×). `lib/shared/replay-filter.ts` hides snapshot objects until their ids appear in played events.
+One plan step per HTTP request (`MAX_STEPS` = 40).
 
-**Locking:** `lib/engine/lock.ts` prevents concurrent steps on the same run (relevant for multiple tabs).
+1. Load snapshot; acquire per-run lock.
+2. Run next pending `PlanStep` from `runs.plan` (Coordinator plans; engine may append steps — see below).
+3. **Empty `releaseIds`** on a step → all valid targets for that agent (engine filters, e.g. investigator `todo`).
+4. **Investigator:** only releases in `releasesNeedingInvestigator()` (E1 + global E2; not settled by engine VEX / existing exposure claims).
+5. Agents: tool loop (Intel, Investigator, Verifier) then **`callStructured`** JSON-in-text + Zod (`lib/infra/llm-structured.ts`, one repair). Auto tool choice only — never forced `tool_choice`.
+6. **Tool agents** pass `formatEvidenceLedger()` into the final prompt: every evidence id returned by tools, with tool name, args, and excerpt (`lib/agents/tool-loop.ts`). They may cite only those ids.
+7. **Auditor:** scope from run state (`step.ts` ~669): proposed claims first; else unaudited sentences on latest drafts per kind (`latestReports`). Report audits include cited accepted claims, cited evidence excerpts, and **engine facts** (decisions, CRA clock JSON, SIMULATED fleet lines) from code (`auditor-build.ts`).
+8. Engine passes: VEX claims, `decision.changed`, clocks (`lib/domain/clock.ts`), optional INC-0007 on `log4shell` live.
+9. **Failures:** step retried up to **`MAX_STEP_FAILURES` (2)** then skipped with a visible event; **`MAX_REPLANS` (3)** per release then `NEEDS_HUMAN_DECISION` / escalation.
+10. **Plan safety net:** if the plan ends without reports, or latest drafts lack audit, engine appends reporting + auditor steps and emits `plan.created` with agent `engine`.
+11. Spend: per-call token caps; live cap uses gateway `/key/info` when `LIVE_MODE=on`.
 
-## Step algorithm (engine)
+## CRA clocks
 
-Implemented in `lib/engine/step.ts` (one agent action per HTTP request):
+`lib/domain/clock.ts`: 24 h early warning and 72 h notification from awareness; **final report due 14 days after `max(fixAvailableAt, awarenessAt)`** (ISO timestamps).
 
-1. Load snapshot from `createDrizzleRunRepository()` (`lib/infra/db/repositories.ts`).
-2. Take the next `PlanStep` from `runs.plan` (Coordinator-authored; re-plans on `replan.triggered`).
-3. Dispatch by agent id: structured output and/or tool loop (`lib/agents/tool-loop.ts`, max steps cap).
-4. Persist claims, evidence, reports, decisions; append hash-chained `ChainEvent`s.
-5. Run domain guards (`lib/domain/guards.ts`) and deterministic engine passes:
-   - VEX from `lib/engine/vex-engine.ts`
-   - CRA decision table `lib/domain/decision.ts` → `decision.changed` events
-   - Clocks `lib/domain/clock.ts` when reportable
-   - Optional SIMULATED INC-0007 via `evidence.injected` (scenario `log4shell` only)
-6. Record token usage and estimated USD on the run; check spend cap and rate limits.
+## Events
 
-Auditor rejections mark claims rejected and enqueue Coordinator triggers for re-plan steps.
+Kinds in `lib/shared/events.ts`. UI cards: `lib/shared/investigation-view.ts`.
 
-## Event model
+## API routes
 
-Canonical kinds: `lib/shared/events.ts` (`EventKind` enum). Examples:
-
-| Kind | Meaning |
+| Path | Role |
 |---|---|
-| `agent.started` | New timeline card |
-| `tool.called` / `tool.result` | Tool loop trace |
-| `claim.proposed` | New claim id |
-| `audit.verdict` | accept / reject / needs_more_evidence |
-| `replan.triggered` | Coordinator reason |
-| `decision.changed` | CRA row result per release |
-| `clock.started` | awareness timestamp |
-| `report.drafted` / `report.approved` | Reporting workflow |
-| `step.failed` | Recoverable or terminal failure |
-| `run.paused_budget` | Spend cap hit |
+| `POST /api/runs` | create run |
+| `POST /api/runs/:id/step` | one engine step |
+| `GET /api/runs/:id/events` | timeline + snapshot fields |
+| `POST approve` / `confirm` | human actions |
+| `GET export` | CSAF or evidence pack |
+| `GET /api/replays/:scenario` | replay JSON |
+| `GET /api/health` | liveness, no LLM |
 
-UI timeline assembly: `lib/shared/investigation-view.ts` → `components/investigation/Timeline.tsx`.
+## Tests
 
-## API surface (implemented)
+Vitest under `tests/`; LLM responses from `tests/fixtures/llm/`. **`npm test` = 0 real LLM calls.** Final file/count on `main`: **TBD**.
 
-| Method | Path | Handler |
-|---|---|---|
-| GET | `/api/health` | DB + `LIVE_MODE` flag, no LLM |
-| POST | `/api/runs` | `lib/engine/api.ts` `apiCreateRun` |
-| POST | `/api/runs/:id/step` | `apiRunStep` |
-| GET | `/api/runs/:id/events` | `apiEvents` (+ matrix, reports, plan, …) |
-| POST | `/api/runs/:id/approve` | report approval |
-| POST | `/api/runs/:id/confirm` | awareness / fix-available confirm |
-| GET | `/api/runs/:id/export` | CSAF or evidence-pack JSON |
-| GET | `/api/replays/:scenario` | static replay file |
+## Deploy
 
-All run routes use `export const runtime = "nodejs"`.
-
-## Persistence
-
-- Schema: `lib/infra/db/schema.ts`, migration under `drizzle/`.
-- Seed: `scripts/seed.ts` → demo portfolio, fleet, SBOMs (see phase 1 report counts).
-- Evidence and claims are scoped by `run_id` (composite keys per BUILD_SPEC [R3]).
-
-## Testing boundaries
-
-| Layer | Location | LLM |
-|---|---|---|
-| Domain | `tests/domain/` | No |
-| Tools | `tests/tools/` | No (HTTP fixtures, `--offline` probe) |
-| Agents | `tests/agents/` | Recorded fixtures in `tests/fixtures/llm/` |
-| Engine | `tests/engine/` | Queued fixtures |
-| Shared UI/replay | `tests/shared/` | No |
-
-`npm test` must stay at **zero** real model calls.
-
-## Deploy tracing
-
-`next.config.ts` limits serverless traces to data subsets and excludes `data/code/**` from bundles. Turbopack may still warn on dynamic FS in `lib/tools/code-path.ts` when API routes pull in the engine (documented in phase 4b report).
+`next.config.ts` narrows serverless file traces; excludes `data/code/**`. Turbopack may still warn on `lib/tools/code-path.ts` (static analysis of dynamic FS).

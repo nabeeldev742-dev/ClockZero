@@ -1,113 +1,75 @@
 # ClockZero — Agents
 
-Six LLM agents plus deterministic **engine** steps. Tool allowlists: `lib/tools/registry.ts` → `toolsFor(agentId)`.
+Six LLM agents plus deterministic **engine** work in `lib/engine/step.ts`. Tools: `lib/tools/registry.ts` → `toolsFor(agentId)`.
 
-Models (SSI LiteLLM, from `lib/infra/llm-core.ts`):
+## Models (`lib/infra/llm-core.ts`)
 
-| Slot | Gateway model id | Used by |
+| Slot | Gateway id | Agents |
 |---|---|---|
 | `reason` | `claude-sonnet-5-5` | Coordinator, Investigator, Reporting, Auditor |
 | `fast` | `claude-haiku` | Intel, Verifier |
 
-Every call sets `maxOutputTokens` from `MAX_OUTPUT_TOKENS` (currently 4000 per slot). Structured outputs use Zod schemas in `lib/agents/schemas.ts` via `structuredAgentCall` (`lib/agents/structured-call.ts`).
+Every model call sets `maxOutputTokens` to **4000** (`MAX_OUTPUT_TOKENS`).
 
----
+## Prompts
 
-## Coordinator
+`lib/agents/load-prompt.ts` loads **`_shared-rules.md` + `<agentId>/prompt.md`**. All structured agents use this as the **system** prompt via `structuredAgentCall()` (`lib/agents/structured-call.ts`). Per-turn user text is built in each `agent.ts` (e.g. Coordinator `buildPrompt()`, Intel research + structured passes).
 
-| | |
+Coordinator has no tools. Intel adds a research user block; Investigator/Verifier use tool loops first.
+
+## Structured output and tools
+
+- **Structured:** `lib/infra/llm-structured.ts` — model returns JSON in text; Zod validate; **one repair** call on failure. Used because this gateway’s Sonnet path rejects forced structured/tool choice.
+- **Tool loops:** `lib/agents/tool-loop.ts` — `generateText` with `tools` and `stopWhen: isStepCount(n)`; **auto** tool choice only (`lib/agents/ai-tools.ts`).
+- **Evidence ledger:** Intel, Investigator, and Verifier append only ids their tools returned; final structured call gets `formatEvidenceLedger(ledger)` (id, tool, input, excerpt). Citations outside the ledger are invalid.
+
+## Per agent
+
+### Coordinator
+
+- **Output:** `CoordinatorOutput` — `steps: PlanStep[]`, `rationale`
+- **Tools:** none
+- **Note:** Engine executes the plan; safety nets can append reporting/audit steps. Empty `releaseIds` means “all releases” for steps that support it.
+
+### Intel Analyst
+
+- **Tools:** `sbom.components`, `osv.query`, `kev.lookup`, `euvd.lookup`, `epss.score`, `fleet.count`, `incidents.list`
+- **Pattern:** tool loop → structured `IntelOutput` (claims + release summaries)
+- **Rules (prompt + schema):** CVE-level `KNOWN_EXPLOITED` with KEV; `COMPONENT_PRESENT` only with `matchesAlertCve`; EUVD optional; EPSS never proves E2 alone.
+
+### Exposure Investigator
+
+- **Tools:** `code.list`, `code.search`, `code.read`
+- **Output:** one `EXPOSURE` claim (`InvestigatorOutput`)
+- **Engine gate:** runs only for `releasesNeedingInvestigator()` — release has E1, CVE has E2, no accepted non-engine exposure claim yet, engine VEX not `under_investigation` (`lib/engine/vex-engine.ts`). Coordinator cannot schedule investigation for releases the engine will skip.
+
+### Remediation Verifier
+
+- **Tools:** `osv.query`, `osv.vuln`
+- **Output:** `REMEDIATION` claim + verification metadata
+
+### Reporting Officer
+
+- **Tools:** none
+- **Output:** up to three `ReportDraft`s with sentence-level `claimIds`
+
+### Auditor
+
+- **Tools:** none
+- **Input built by engine** (`auditor-build.ts`), not task wording: proposed claims **or** unaudited sentences on current drafts; report mode adds accepted cited claims, evidence excerpts, and engine facts (decisions, clock deadlines, SIMULATED fleet).
+- **Output:** `AuditVerdict` per item; rejections → `replan.triggered`
+
+### Engine (not LLM)
+
+Deterministic VEX claims, CRA decisions, clocks, plan patches, incident injection. See `lib/engine/vex-engine.ts`, `step.ts`.
+
+## Tests and live calls
+
+| Surface | LLM |
 |---|---|
-| **Role** | Initial plan and re-plans after audit rejections or new evidence |
-| **Input** | `CoordinatorInput`: CVE, alert summary, portfolio summary, run state, triggers |
-| **Output** | `CoordinatorOutput`: `steps: PlanStep[]`, `rationale` |
-| **Tools** | None |
-| **Prompt** | Inline in `lib/agents/coordinator/agent.ts` + optional `prompt.md`; default pipeline in BUILD_SPEC §12.3 |
+| `npm test` | fixtures only |
+| `scripts/smoke.ts` | 1 call per model |
+| `scripts/run.ts` | full live loop |
+| App live room | per step |
 
-Plan steps name an `agent`, `releaseIds`, `task`, `reason`, and track `status`. The engine executes steps in plan order (not a hard-coded pipeline).
-
----
-
-## Intel Analyst
-
-| | |
-|---|---|
-| **Role** | Map SBOM/OSV/KEV/EUVD/EPSS/incidents to claims and short release summaries |
-| **Input** | `IntelInput`: CVE, release id list |
-| **Output** | `IntelOutput`: `claims[]`, `releaseSummaries[]` |
-| **Tools** | `sbom.components`, `osv.query`, `kev.lookup`, `euvd.lookup`, `epss.score`, `fleet.count`, `incidents.list` |
-| **Pattern** | Tool loop (`runToolLoop`) then structured JSON pass |
-
-Rules (from agent code): `COMPONENT_PRESENT` only when OSV reports `matchesAlertCve`; one CVE-level `KNOWN_EXPLOITED` when KEV lists the CVE; `PRODUCT_EXPLOITATION` only with incident evidence; EPSS never sole proof of exploitation.
-
----
-
-## Exposure Investigator
-
-| | |
-|---|---|
-| **Role** | Per release with E1 + E2, read product code and set VEX |
-| **Input** | `InvestigatorInput`: release, CVE, prior claims/evidence excerpts, supplier advisory text |
-| **Output** | Single `EXPOSURE` claim with `vex`, `evidenceIds`, optional `counterEvidenceIds` |
-| **Tools** | `code.list`, `code.search`, `code.read` |
-| **Pattern** | Tool loop (Sonnet) then structured claim |
-
-Runs only for releases the plan assigns (engine skips investigator when no E2 — Scenario B).
-
----
-
-## Remediation Verifier
-
-| | |
-|---|---|
-| **Role** | Propose fixed component version and verification plan for affected releases |
-| **Input** | `VerifierInput`: release, CVE, exposure context |
-| **Output** | `REMEDIATION` claim, `targetPurl`, `changeSummary`, `verification` |
-| **Tools** | `osv.query`, `osv.vuln` (confirm fix version not vulnerable to alert CVE) |
-| **Model** | `fast` |
-
----
-
-## Reporting Officer
-
-| | |
-|---|---|
-| **Role** | Draft early warning, notification, and user advisory with sentence-level claim citations |
-| **Input** | `ReportingInput`: accepted claims, fleet text, clock deadlines |
-| **Output** | `ReportingOutput`: `reports[]` (`ReportDraft`) |
-| **Tools** | None |
-
-Auditor later reviews each sentence against cited claims (and engine facts for clock/fleet wording).
-
----
-
-## Auditor
-
-| | |
-|---|---|
-| **Role** | Independent check: evidence backs wording; no release-specific exploitation claim without E4/E3 |
-| **Input** | `AuditorInput`: scope, items (claims and/or report sentences), evidence excerpts only |
-| **Output** | `AuditorOutput`: verdict per `targetId` (`accepted` / `rejected` / `needs_more_evidence`) |
-| **Tools** | None |
-
-Rejections update claim status and feed Coordinator `triggers` for re-investigation.
-
----
-
-## Engine (deterministic)
-
-Not an LLM agent. `lib/engine/step.ts` emits:
-
-- Deterministic VEX claims (`agent: "engine"`) after Intel/auditor phases
-- CRA decisions from `lib/domain/decision.ts`
-- Clock start when a release becomes `REPORTABLE_CANDIDATE`
-- SIMULATED incident injection (`INC-0007`) on `log4shell` live runs for gateway 3.1
-
-Auditor and reports consume these as accepted facts.
-
----
-
-## Observability
-
-Each agent step emits `agent.started`. Tool loops emit `tool.called` and `tool.result` with durations. All agent I/O is validated with Zod at boundaries; invalid output gets one repair attempt (engine policy) before `step.failed`.
-
-Contract tests: `tests/agents/*.test.ts` with fixtures under `tests/fixtures/llm/`. Recording: `scripts/run.ts --record` (developer-only, costs money).
+Replay files: `scripts/record-replay.ts` after a finished, chain-valid run.

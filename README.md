@@ -2,30 +2,33 @@
 
 **Every second counts. Every claim needs proof.**
 
-Evidence-driven incident desk for the EU Cyber Resilience Act (CRA): when a vulnerability is actively exploited, manufacturers must report within 24 hours. ClockZero's agents investigate a fictional portfolio (Nordwerk Heizsysteme GmbH), cite public evidence and product code, and draft reports for human approval. The reporting **decision table** is deterministic code; the LLM gathers and phrases evidence.
+Evidence-driven incident desk for the EU Cyber Resilience Act (CRA): agents investigate a fictional portfolio (Nordwerk Heizsysteme GmbH), cite evidence, and draft reports for human approval. The **reporting decision table** is deterministic code (`lib/domain/decision.ts`); models gather and phrase evidence.
 
 | | |
 |---|---|
-| **Live demo URL** | TBD (Vercel deploy not verified in `docs/PROGRESS.md` yet) |
+| **Live demo URL** | TBD |
 | **Demo video** | TBD |
-| **Repo** | Public ClockZero repository (see remote after push) |
 
-## Try it
+## Try it (judge)
 
-1. **Replay (default, no model spend):** open `/` and click **Run the Log4Shell drill** or **Run a non-exploited alert** when `data/replays/<scenario>.json` exists (otherwise the landing page shows "Recording coming soon").
-2. **Live run:** requires `LIVE_MODE=on`, Neon DB, and LiteLLM env vars. The landing **Run live** button calls `POST /api/runs` and opens `/runs/<id>`.
+1. **Replay (no LLM):** `/` → **Run the Log4Shell drill** or **non-exploited alert** when `data/replays/<scenario>.json` exists (else “Recording coming soon”).
+2. **Live:** requires `LIVE_MODE=on` and gateway env on the server; landing **Run live** → `POST /api/runs` → `/runs/<id>`.
 
-Local:
+## Run locally
 
-```bash
-npm install --cache D:\npm-cache   # or default npm cache
-cp .env.example .env.local         # fill DATABASE_URL, LITELLM_* — never commit .env.local
-npm run db:migrate
-npm run db:seed
-npm run dev
-```
+1. Copy `.env.example` → `.env.local` and set:
+   - `DATABASE_URL` (Neon Postgres)
+   - `LITELLM_API_KEY`, `LITELLM_BASE_URL`
+   - Optional: `LIVE_MODE`, `SPEND_CAP_USD`, `LIVE_RUNS_PER_IP_PER_DAY`, `LIVE_RUNS_PER_DAY` (see `.env.example`)
+2. `npm install`
+3. `npm run db:migrate` → `npm run db:seed`
+4. `npx tsx scripts/smoke.ts` (one cheap call per model; costs money)
+5. `npx tsx scripts/run.ts --scenario log4shell --assert` (full live run + golden checks; costs money)
+6. `npm run dev` → http://localhost:3000
 
-Quality gates: `npm run typecheck && npm run lint && npm test` (currently **109** tests, 27 files — see phase reports).
+Quality gates: `npm run typecheck && npm run lint && npm test` (test count on final `main`: **TBD**). `npm test` uses fixtures only — no real LLM.
+
+**Scripts:** `smoke.ts`, `probe.ts`, `seed.ts`, `fetch-snapshots.ts`, `run.ts` (`--scenario`, `--assert`; gateway budget before/after; **$2** hard stop per run; stops on first failed step; retries transient DB errors), `last-run.ts`, `inspect-run.ts`, `check-db.ts`, `check-db-idle.ts`, `record-replay.ts` (refuses unfinished runs or broken hash chains unless `--out`), `check-secrets.sh`. Replays: **`record-replay.ts` only** (no `run.ts --record`).
 
 ## Architecture (overview)
 
@@ -44,94 +47,49 @@ flowchart LR
   H --> O[Drafts + CSAF VEX]
 ```
 
-**Data flow:** Browser → Next.js API routes (`app/api/*`) → engine (`lib/engine`) → agents (`lib/agents`) with tools (`lib/tools`) and domain rules (`lib/domain`). UI (`app/`, `components/`) reads snapshots via `GET /api/runs/:id/events` or replay JSON; it does not import engine, agents, tools, or infra (enforced by ESLint).
+Browser → `app/api/*` → `lib/engine` → agents + tools + domain. UI and components call APIs or `/api/replays/*` only (ESLint blocks engine/infra/tools/agents imports). Details: [docs/architecture.md](docs/architecture.md).
 
-```mermaid
-sequenceDiagram
-  participant UI as Browser UI
-  participant API as API routes
-  participant Eng as Engine step
-  participant Ag as Agents + tools
-  participant DB as Neon Postgres
-  UI->>API: POST /runs (live) or GET /api/replays/:scenario
-  loop each step
-    UI->>API: POST /step
-    API->>Eng: executeRunStep
-    Eng->>Ag: one plan step / agent action
-    Ag-->>Eng: claims, reports, tool events
-    Eng->>DB: append events, persist state
-    UI->>API: GET /events?after=
-    API-->>UI: timeline + snapshot fields
-  end
-```
+## Agents (summary)
 
-Details: [docs/architecture.md](docs/architecture.md).
+| Agent | Model | Tools |
+|---|---|---|
+| Coordinator | `claude-sonnet-5-5` | — |
+| Intel | `claude-haiku` | SBOM, OSV, KEV, EUVD, EPSS, fleet, incidents |
+| Investigator | `claude-sonnet-5-5` | code list / search / read |
+| Verifier | `claude-haiku` | OSV query / vuln |
+| Reporting | `claude-sonnet-5-5` | — |
+| Auditor | `claude-sonnet-5-5` | — |
+| Engine | — | VEX, decision table, clocks |
 
-## Agents
+Prompts: `lib/agents/<id>/prompt.md` + `lib/agents/_shared-rules.md` via `loadAgentPrompt()`. Full contracts: [docs/agents.md](docs/agents.md).
 
-| Agent | Model (gateway id) | Tools | Output |
-|---|---|---|---|
-| Coordinator | `claude-sonnet-5-5` | none | `PlanStep[]` + rationale |
-| Intel Analyst | `claude-haiku` | SBOM, OSV, KEV, EUVD, EPSS, fleet, incidents | `ClaimDraft[]` + release summaries |
-| Exposure Investigator | `claude-sonnet-5-5` | code list / search / read | one `EXPOSURE` claim per release |
-| Remediation Verifier | `claude-haiku` | OSV query + vuln | `REMEDIATION` claim + verification |
-| Reporting Officer | `claude-sonnet-5-5` | none | up to 3 report drafts |
-| Auditor | `claude-sonnet-5-5` | none | `AuditVerdict` per item |
-| Engine (not LLM) | — | deterministic VEX, CRA decision table, clocks | events + accepted claims |
-
-Prompts live in `lib/agents/*/prompt.md`. Contracts: [docs/agents.md](docs/agents.md).
+**Investigator scope:** only releases with **E1 and E2** (`releasesNeedingInvestigator` in `lib/engine/vex-engine.ts`) — enforced by the engine, not by plan text alone. Empty `releaseIds` on a step means all scenario releases.
 
 ## Evidence levels
 
-| Level | Question | Acceptable sources (demo) |
-|---|---|---|
-| **E1** | Vulnerable component in this release? | SBOM + OSV match for alert CVE |
-| **E2** | Exploited anywhere in the world? | CISA KEV (CVE-level); EUVD only when API reachable |
-| **E3** | Exploitable in this release? | Quoted code / config lines (`code.read`) |
-| **E4** | This release exploited? | Incident record (SIMULATED in demo, e.g. INC-0007) |
-
-EPSS is for prioritisation only and **never** satisfies E2. The Auditor rejects wording that over-claims exploitation or reachability without E4/E3 evidence.
-
-## Safety and budget design
-
-| Control | Implementation |
+| Level | Meaning |
 |---|---|
-| Replay default | `/replay/[scenario]` loads `data/replays/*.json`; no LLM |
-| `LIVE_MODE` | Off unless `LIVE_MODE=on` → `POST /api/runs` with `mode: live` returns 503 |
-| Daily live caps | `LIVE_RUNS_PER_IP_PER_DAY`, `LIVE_RUNS_PER_DAY` in env; `lib/infra/ratelimit.ts` |
-| Spend cap | `SPEND_CAP_USD` (default 15) vs gateway `/key/info` in `lib/engine/spend.ts` |
-| Output token ceiling | `MAX_OUTPUT_TOKENS` in `lib/infra/llm-core.ts` on every call |
-| Secrets | LiteLLM key only in `.env.local` / Vercel env; `scripts/check-secrets.sh` |
-| Audit trail | Hash-chained `events` in Postgres (`lib/domain/hashchain.ts`) |
-| Tests | Vitest with **no real LLM** in `npm test`; live only via `scripts/smoke.ts`, `scripts/run.ts`, or the app |
+| **E1** | Vulnerable component in release (SBOM + OSV) |
+| **E2** | Known exploitation (CVE-level; KEV; EUVD when reachable) |
+| **E3** | Code-level exposure (quoted `code.read`) |
+| **E4** | Product exploitation (SIMULATED incidents in demo) |
 
-**Measured run costs (development, gateway meter):** Scenario B assert pass ≈ **$0.122** (phase 3b report). Scenario A full live runs ≈ **$0.47–0.52** per attempt documented in `docs/PROGRESS.md`. Golden production numbers: **TBD** after final assert runs and deploy.
+EPSS never satisfies E2.
 
-## Scenarios
+## Safety and budget
 
-| Scenario | CVE | Purpose |
-|---|---|---|
-| `log4shell` | CVE-2021-44228 | KEV-listed; INC-0007 injection; reportable path |
-| `no-false-alarm` | CVE-2024-29041 | Not in KEV; portal E1 only; fast NOT_REPORTABLE |
-
-Demo data: fictional company and code under `data/`; vulnerability intel from live OSV/KEV/EPSS (EUVD often `unavailable` — see `docs/PROGRESS.md`).
-
-## Documentation map
-
-| Doc | Contents |
+| Control | Where |
 |---|---|
-| [docs/BUILD_SPEC.md](docs/BUILD_SPEC.md) | Full build specification |
-| [docs/architecture.md](docs/architecture.md) | Layers, run lifecycle, events |
-| [docs/agents.md](docs/agents.md) | Agent roles, schemas, prompts |
-| [docs/decisions.md](docs/decisions.md) | Architecture decision records |
-| [docs/demo-script.md](docs/demo-script.md) | 90s judge walkthrough + deck outline |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Implementation log and live-run results |
-| `/about` | Problem, evidence, safety, sources |
+| Replay default | `/replay/[scenario]`, no model calls |
+| `LIVE_MODE` | `lib/engine/spend.ts` — live runs 503 when off |
+| Live rate limits | `lib/infra/ratelimit.ts` |
+| Global spend cap | `SPEND_CAP_USD` vs gateway **`/key/info`** (`lib/engine/spend.ts`) |
+| Per-call output cap | `MAX_OUTPUT_TOKENS` = **4000** (`lib/infra/llm-core.ts`) |
+| Dev run script cap | `scripts/run.ts` stops at **$2** on gateway meter |
+| Hash chain | `lib/domain/hashchain.ts` |
 
-## Roadmap
+Golden-run cost and production acceptance: **TBD** (see `docs/PROGRESS.md` for work-in-progress live runs).
 
-From BUILD_SPEC §18: continuous advisory triage; CRA Annex I release gate (2027); real SBOM intake; more rulebooks (NIS2, FDA, UK PSTI); integrations (Dependency-Track, Jira, Slack); multi-tenant agencies. Phase 5 (stretch): GSAP motion and optional Three.js view over the same event stream.
+## Docs
 
-## Agent-A-Thon
-
-Solo entry for SSI Agent-A-Thon 2026. Stack: Next.js 16, React 19, Vercel AI SDK 7, Drizzle + Neon, Vitest. Gateway models: `claude-sonnet-5-5`, `claude-haiku` via SSI LiteLLM (`LITELLM_BASE_URL` in `.env.example` — never commit the key).
+[architecture](docs/architecture.md) · [agents](docs/agents.md) · [decisions](docs/decisions.md) · [demo-script](docs/demo-script.md) · [BUILD_SPEC](docs/BUILD_SPEC.md) · [PROGRESS](docs/PROGRESS.md) · `/about`
