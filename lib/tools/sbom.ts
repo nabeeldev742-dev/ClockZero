@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { eq } from "drizzle-orm";
 
+import type { ScenarioConfig } from "@/lib/engine/scenario-types";
+import { matchesVulnerablePackage } from "@/lib/engine/scenario";
 import { components, releases } from "@/lib/infra/db/schema";
 
 import type { ToolDeps } from "./deps";
@@ -29,6 +31,38 @@ function ecosystemFromPurl(purl: string): string {
   if (purl.startsWith("pkg:maven/")) return "maven";
   if (purl.startsWith("pkg:npm/")) return "npm";
   return "unknown";
+}
+
+function formatRepoSbomExcerpt(
+  scenario: ScenarioConfig,
+  releaseId: string,
+): string {
+  const comps = scenario.components[releaseId] ?? [];
+  return comps
+    .map((c) => {
+      const via =
+        c.via.length > 0
+          ? ` via ${c.via.join(" ← ")}`
+          : "";
+      const loc =
+        c.file && c.line ? ` (${c.file}:${c.line})` : c.file ? ` (${c.file})` : "";
+      const flag = matchesVulnerablePackage(scenario, c.purl) ? " *" : "";
+      return `${c.purl}${via}${loc}${flag}`;
+    })
+    .join("\n");
+}
+
+function permalinkForManifest(
+  scenario: ScenarioConfig,
+  releaseId: string,
+  cve: string,
+): string | undefined {
+  void cve;
+  const comps = scenario.components[releaseId] ?? [];
+  const hit = comps.find((c) => c.file && c.line);
+  if (!hit?.file || !scenario.repo) return undefined;
+  const base = scenario.repo.permalinkBase;
+  return `${base}/${hit.file}#L${hit.line ?? 1}`;
 }
 
 async function sbomFromFile(
@@ -79,8 +113,33 @@ export async function sbomComponents(
   releaseId: string,
   cve: string,
 ): Promise<ToolResult<SbomComponent[]>> {
+  const productId = releaseId.split("@")[0] ?? releaseId;
+
+  if (deps.scenario?.kind === "repo") {
+    const comps = deps.scenario.components[releaseId] ?? [];
+    const data = comps.map((c) => ({
+      purl: c.purl,
+      name: c.name,
+      version: c.version,
+      ecosystem: c.ecosystem,
+    }));
+    const url = permalinkForManifest(deps.scenario, releaseId, cve);
+    const evidenceId = deps.sink.add({
+      kind: "SBOM",
+      subject: { productId, releaseId, cve },
+      source: {
+        name: "Repository intake SBOM",
+        retrievedAt: new Date().toISOString(),
+        ...(url ? { url } : {}),
+      },
+      excerpt: formatRepoSbomExcerpt(deps.scenario, releaseId),
+      reliability: "B",
+      simulated: false,
+    });
+    return { ok: true, data, evidenceIds: [evidenceId] };
+  }
+
   if (deps.offline) {
-    const productId = releaseId.split("@")[0] ?? releaseId;
     return sbomFromFile(releaseId, productId, cve, deps);
   }
 

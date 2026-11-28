@@ -1,40 +1,32 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import {
+  codeSourceForRelease,
+  createFilesystemCodeSource,
+  type CodeListEntry,
+} from "./code-source";
 
-import { parseReleaseId, releaseCodeRoot, resolveReleasePath } from "./code-path";
 import type { ToolDeps } from "./deps";
 import type { ToolResult } from "./types";
+
+export type { CodeListEntry } from "./code-source";
 
 const MAX_SEARCH_HITS = 20;
 const MAX_READ_LINES = 80;
 
-export type CodeListEntry = { path: string; bytes: number };
-
-function walk(dir: string, root: string, out: CodeListEntry[]): void {
-  for (const name of readdirSync(dir)) {
-    const abs = join(dir, name);
-    const st = statSync(abs);
-    if (st.isDirectory()) {
-      walk(abs, root, out);
-    } else if (st.isFile()) {
-      out.push({
-        path: relative(root, abs).replace(/\\/g, "/"),
-        bytes: st.size,
-      });
-    }
-  }
+function sourceFor(deps: ToolDeps, releaseId: string) {
+  if (deps.scenario) return codeSourceForRelease(deps.scenario, releaseId);
+  return deps.codeSource ?? createFilesystemCodeSource();
 }
 
 export async function codeList(
+  deps: ToolDeps,
   releaseId: string,
 ): Promise<ToolResult<CodeListEntry[]>> {
-  const root = releaseCodeRoot(releaseId);
-  if (!root) {
-    return { ok: false, error: "invalid_input", message: "Invalid release id" };
+  const source = sourceFor(deps, releaseId);
+  if (!source) {
+    return { ok: false, error: "invalid_input", message: "No code source" };
   }
   try {
-    const data: CodeListEntry[] = [];
-    walk(root, root, data);
+    const data = await source.list(releaseId);
     return { ok: true, data, evidenceIds: [] };
   } catch {
     return { ok: false, error: "not_found", message: "Release code tree missing" };
@@ -42,16 +34,14 @@ export async function codeList(
 }
 
 export async function codeSearch(
+  deps: ToolDeps,
   releaseId: string,
   pattern: string,
 ): Promise<ToolResult<{ path: string; line: number; text: string }[]>> {
-  const root = releaseCodeRoot(releaseId);
-  if (!root) {
-    return { ok: false, error: "invalid_input", message: "Invalid release id" };
-  }
   if (pattern.length > 200) {
     return { ok: false, error: "invalid_input", message: "Pattern too long" };
   }
+  const source = sourceFor(deps, releaseId);
 
   let re: RegExp;
   try {
@@ -64,13 +54,15 @@ export async function codeSearch(
   }
 
   const hits: { path: string; line: number; text: string }[] = [];
-  const list = await codeList(releaseId);
+  const list = await codeList(deps, releaseId);
   if (!list.ok) return list;
 
   for (const file of list.data) {
-    const resolved = resolveReleasePath(releaseId, file.path);
+    const resolved = await source.resolvePath(releaseId, file.path);
     if (!resolved.ok) continue;
-    const content = readFileSync(resolved.absolute, "utf8");
+    const read = await source.read(releaseId, file.path, 1, 50_000);
+    if (!read.ok) continue;
+    const content = read.lines.join("\n");
     const lines = content.split(/\r?\n/);
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i] ?? "";
@@ -86,7 +78,7 @@ export async function codeSearch(
   return { ok: true, data: hits, evidenceIds: [] };
 }
 
-export function codeRead(
+export async function codeRead(
   deps: ToolDeps,
   releaseId: string,
   path: string,
@@ -94,16 +86,9 @@ export function codeRead(
   toLine: number,
   cve: string,
 ): Promise<ToolResult<{ lines: string[] }>> {
-  const parsed = parseReleaseId(releaseId);
-  if (!parsed) {
-    return Promise.resolve({
-      ok: false,
-      error: "invalid_input",
-      message: "Invalid release id",
-    });
-  }
+  const source = sourceFor(deps, releaseId);
 
-  const resolved = resolveReleasePath(releaseId, path);
+  const resolved = await source.resolvePath(releaseId, path);
   if (!resolved.ok) {
     return Promise.resolve({
       ok: false,
@@ -120,24 +105,34 @@ export function codeRead(
     });
   }
 
-  const content = readFileSync(resolved.absolute, "utf8");
-  const allLines = content.split(/\r?\n/);
-  const slice = allLines.slice(fromLine - 1, toLine);
-  const excerpt = slice
+  const read = await source.read(releaseId, path, fromLine, toLine);
+  if (!read.ok) {
+    return Promise.resolve({
+      ok: false,
+      error: "invalid_input",
+      message: read.message,
+    });
+  }
+
+  const productId = releaseId.split("@")[0] ?? releaseId;
+  const excerpt = read.lines
     .map((text, i) => `${fromLine + i}: ${text}`)
     .join("\n");
+
+  const sourceMeta = {
+    name: "Product source (read-only)",
+    retrievedAt: new Date().toISOString(),
+    ...(read.permalink ? { url: read.permalink } : {}),
+  };
 
   const evidenceId = deps.sink.add({
     kind: "CODE",
     subject: {
-      productId: parsed.product,
+      productId,
       releaseId,
       cve,
     },
-    source: {
-      name: "Product source (read-only)",
-      retrievedAt: new Date().toISOString(),
-    },
+    source: sourceMeta,
     excerpt,
     location: { file: path, lines: [fromLine, toLine] },
     reliability: "A",
@@ -146,7 +141,7 @@ export function codeRead(
 
   return Promise.resolve({
     ok: true,
-    data: { lines: slice },
+    data: { lines: read.lines },
     evidenceIds: [evidenceId],
   });
 }

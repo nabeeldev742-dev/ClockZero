@@ -17,7 +17,18 @@ export async function fleetCount(
   deps: ToolDeps,
   releaseId: string,
   cve: string,
-): Promise<ToolResult<FleetCount>> {
+): Promise<ToolResult<FleetCount & { note?: string }>> {
+  if (
+    deps.scenario?.kind === "repo" &&
+    (!deps.scenario.fleet || deps.scenario.fleet.length === 0)
+  ) {
+    return {
+      ok: true,
+      data: { total: 0, unitType: "devices", byCountry: {}, note: "no fleet data" },
+      evidenceIds: [],
+    };
+  }
+
   if (deps.offline) {
     const file = JSON.parse(
       readFileSync(join(process.cwd(), "data", "fleet.json"), "utf8"),

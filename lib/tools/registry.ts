@@ -67,8 +67,8 @@ export function buildToolRegistry(deps: ToolDeps): ToolRegistry {
     "kev.lookup": (cve) => kevLookup(deps, cve),
     "euvd.lookup": (cve) => euvdLookup(deps, cve),
     "epss.score": (cve) => epssScore(deps, cve),
-    "code.list": async (releaseId) => codeList(releaseId),
-    "code.search": async (releaseId, pattern) => codeSearch(releaseId, pattern),
+    "code.list": async (releaseId) => codeList(deps, releaseId),
+    "code.search": async (releaseId, pattern) => codeSearch(deps, releaseId, pattern),
     "code.read": (releaseId, path, from, to, cve) =>
       codeRead(deps, releaseId, path, from, to, cve),
     "incidents.list": (releaseId, cve) => incidentsList(deps, releaseId, cve),

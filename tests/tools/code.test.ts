@@ -69,7 +69,7 @@ describe("code tool safety", () => {
   });
 
   it("search caps at 20 hits", async () => {
-    const res = await codeSearch("nw-gateway@3.1", "a");
+    const res = await codeSearch(deps, "nw-gateway@3.1", "a");
     expect(res.ok).toBe(true);
     if (res.ok) expect(res.data.length).toBeLessThanOrEqual(20);
   });
