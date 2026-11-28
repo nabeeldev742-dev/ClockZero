@@ -1,0 +1,75 @@
+# ClockZero — Progress
+
+## Phase 1 implementation (28 Nov 2026)
+
+- Demo data on disk (portfolio, fleet, 6 SBOMs / 14 components, fictional code, advisory, incident).
+- Full Drizzle schema + migration `drizzle/0000_curious_jocasta.sql` on Neon; idempotent `scripts/seed.ts` → `products=3 releases=6 components=14 fleet=17` (17 = per-country fleet rows).
+- Pure domain: CRA decision table (20 exhaustive cases), deterministic VEX, UTC clock, guards G1–G5, hash chain, CSAF VEX builder; `lib/shared` schemas/events/ids.
+- **Verified:** `npm run typecheck && npm run lint && npm test` — **63 tests** green; seed run twice — counts unchanged.
+- Report: `docs/phase-reports/phase-1.md`.
+
+## Phase 0 implementation (28 Nov 2026)
+
+- Next.js 15 App Router scaffold, layer ESLint config, LLM split (`llm.ts` / `llm-core.ts`), Neon Drizzle client stub, `/api/health`, `scripts/smoke.ts`, `check-secrets.sh`, Vitest scaffold, security headers + Vercel file tracing in `next.config.ts`.
+- Gateway smoke + checks validated (see Still open below and `docs/phase-reports/phase-0.md`).
+
+## Phase 0 research (28 Nov 2026)
+
+Checked from the dev machine against live public endpoints.
+
+| Check | Result |
+|---|---|
+| CVE-2021-44228 in CISA KEV | Yes (feed ~1.9 MB) |
+| CVE-2024-29041 in CISA KEV | **No**, so Scenario B is valid |
+| OSV `log4j-core@2.14.1` | 8 advisories incl. `GHSA-jfh8-c2jp-5v3q` → alias CVE-2021-44228 |
+| OSV `log4j-core@2.17.1` | 4 advisories (2026 CVEs, e.g. CVE-2026-34479 / 34480), **not** CVE-2021-44228 |
+| OSV `express@4.17.1` | `GHSA-rv95-896h-c2vc` → CVE-2024-29041, plus `GHSA-qw6h-vgh9-j6wx` |
+| OSV `express@4.21.2` | No advisories |
+| OSV querybatch | Returns ids only; aliases need `GET /v1/vulns/{id}` |
+| EPSS API | Works. CVE-2021-44228 = 0.99999; CVE-2024-29041 = 0.0092 (2026-11-27) |
+| ENISA EUVD API | **HTTP 403** (Azure WAF) on every endpoint and on the apidoc page, even with a browser User-Agent. Endpoints per third-party client specs: `/api/enisaid?id=`, `/api/vulnerabilities`, `/api/exploitedvulnerabilities` (latest only) |
+| EC CRA reporting page, cra-guide penalties page | HTTP 200 |
+| PwC press release | 403 to scripts; figure confirmed by web search: 3% of 100 German industrial firms self-assess as fully CRA-compliant (spring 2026) |
+
+## Spec revision 3: changes made to `BUILD_SPEC.md` (marked [R3])
+
+1. `KNOWN_EXPLOITED` is a CVE-level claim (no `releaseId`). Before this change, the Auditor rule would have rejected every KEV claim, so nothing could ever be reportable.
+2. G3 exempts `component_not_present`, which needs SBOM evidence instead of code evidence.
+3. The engine writes deterministic VEX values as accepted `EXPOSURE` claims (`agent: "engine"`), so reports and the CSAF export include them.
+4. Releases with E1 but no E2 skip the Investigator, keeping Scenario B under 30 s. Added a Scenario B golden table.
+5. Evidence and claim primary key is now `(run_id, id)`. Added `runs.plan`, `runs.triggers`, `claims.cve`, `runs.fix_available_at`.
+6. `events.at` is stored as ISO text so the hash chain survives the DB round-trip.
+7. `fixAvailableAt` is suggested by the engine and confirmed by a human (new `POST /confirm`).
+8. EUVD is best-effort with no invented snapshot; E2 comes from KEV alone. Test once from Vercel.
+9. Verifier V1 checks only the alert CVE; other advisories are informational (log4j 2.17.1 has 2026 CVEs).
+10. Browser drives live runs; semaphore dropped; replay hides objects not yet reached; `release.escalated` event.
+
+## Phase 3a implementation (28 Nov 2026)
+
+- LLM structured helper (`callStructured`), tool loop, fixture transports, agent types/schemas.
+- Six agents with `prompt.md` + `agent.ts` (coordinator, intel, investigator, verifier, reporting, auditor).
+- Agent contract tests + hand-written LLM fixtures — **102 tests** green, no real LLM.
+- Report: `docs/phase-reports/phase-3a.md`.
+- **Next:** Phase 3b — engine, API, `run.ts`, engine integration test (checklist 12–22).
+
+## Phase 2 implementation (28 Nov 2026)
+
+- Intel tools: OSV (query + vuln), KEV map cache, EPSS, EUVD best-effort, SBOM/fleet from DB, code list/search/read, incidents hook.
+- HTTP client (8s, retry, Zod), intel_cache TTL 6h, snapshot fallbacks in `data/snapshots/` (+ `osv-purl-map.json`).
+- `scripts/probe.ts` satisfies C1 live and `--offline`; **81 tests** green (no LLM).
+- EUVD: `unavailable` (403) from dev on live probe — no snapshot shipped [R3].
+- Report: `docs/phase-reports/phase-2.md`.
+
+## Still open (Phase 0)
+- [x] `npm install` (cache on D:); typecheck, lint, test green — validated 28 Nov
+- [x] ESLint layer-rule proof
+- [x] `bash scripts/check-secrets.sh` exits 0 (rewritten; self-tested)
+- [ ] Delete the stray `Untitled` file (held the real key; now git-ignored)
+- [x] Gateway model names: `claude-sonnet-5-5`, `claude-haiku` (confirmed via `/models`)
+- [x] Structured output: Haiku native `Output.object` PASS; Sonnet native FAIL (Bedrock rejects forced
+      `tool_choice`); **JSON-in-text + Zod PASS on Sonnet → used for both models** (needs `supportsStructuredOutputs: true` for native)
+- [x] Tool calling (auto tool choice) PASS on Sonnet. Never force `toolChoice`.
+- Smoke total spend: $0.0065 (gateway `/key/info`)
+- [ ] Vercel deploy; `https://<vercel-url>/api/health` → `{"ok":true,"db":true,...}`
+- [ ] EUVD reachability from Vercel (optional debug route on deploy; dev/probe: 403 unavailable)
+- [ ] Open the PwC link once in a browser
