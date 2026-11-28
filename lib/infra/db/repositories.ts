@@ -1,10 +1,11 @@
-import { eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lt, or, sql } from "drizzle-orm";
+
+import type { ScenarioConfig } from "@/lib/engine/scenario-types";
 
 import { hashEvent, verifyChain, GENESIS } from "@/lib/domain/hashchain";
 import type { ChainEvent } from "@/lib/shared/events";
 import { formatClaimId, formatEvidenceId } from "@/lib/shared/ids";
 
-import { isLockHeld } from "@/lib/engine/lock";
 import type { RunRepository } from "@/lib/engine/persist";
 import type { ClaimRow, RunRow, RunSnapshot } from "@/lib/engine/types";
 
@@ -38,10 +39,9 @@ function rowToRun(row: typeof runs.$inferSelect): RunRow {
     replanCounts: (row.replanCounts as Record<string, number>) ?? {},
     stepCount: row.stepCount,
     spendUsd: Number(row.spendUsd ?? 0),
-    lockUntil: row.lockUntil
-      ? new Date(row.lockUntil).toISOString()
-      : null,
+    lockUntil: row.lockUntil ? new Date(row.lockUntil).toISOString() : null,
     investigatorDone: {},
+    config: (row.config as ScenarioConfig | null) ?? null,
   };
 }
 
@@ -49,6 +49,32 @@ export function createDrizzleRunRepository(): RunRepository {
   const db = getDb();
 
   return {
+    async findRecentRepoRun({ repoKey, sha, cve, withinHours }) {
+      const since = new Date(Date.now() - withinHours * 3600_000).toISOString();
+      const rows = await db
+        .select()
+        .from(runs)
+        .where(
+          and(
+            eq(runs.cve, cve),
+            gte(runs.createdAt, since),
+            or(
+              eq(runs.status, "awaiting_approval"),
+              eq(runs.status, "completed"),
+            ),
+          ),
+        )
+        .orderBy(desc(runs.createdAt))
+        .limit(20);
+      for (const row of rows) {
+        const cfg = row.config as ScenarioConfig | null;
+        if (!cfg?.repo) continue;
+        const key = `${cfg.repo.owner}/${cfg.repo.repo}`;
+        if (key === repoKey && cfg.repo.sha === sha) return rowToRun(row);
+      }
+      return null;
+    },
+
     async createRun(input) {
       const [row] = await db
         .insert(runs)
@@ -58,6 +84,7 @@ export function createDrizzleRunRepository(): RunRepository {
           cve: input.cve,
           mode: input.mode,
           status: "created",
+          config: input.config ?? null,
         })
         .returning();
       if (!row) throw new Error("insert run failed");
@@ -148,24 +175,18 @@ export function createDrizzleRunRepository(): RunRepository {
     },
 
     async tryAcquireLock(runId, seconds) {
-      const now = new Date();
-      const locked = await db
-        .select()
-        .from(runs)
-        .where(eq(runs.id, runId))
-        .limit(1);
-      const row = locked[0];
-      if (!row) throw new Error("run not found");
-      if (isLockHeld(row.lockUntil ? new Date(row.lockUntil).toISOString() : null, now)) {
-        return "busy";
-      }
-      const lockUntil = new Date(now.getTime() + seconds * 1000).toISOString();
+      // One atomic statement (§12.2 step 1): two concurrent requests can never both get the lock.
       const updated = await db
         .update(runs)
-        .set({ lockUntil })
-        .where(eq(runs.id, runId))
+        .set({ lockUntil: sql`now() + make_interval(secs => ${seconds})` })
+        .where(
+          and(
+            eq(runs.id, runId),
+            or(isNull(runs.lockUntil), lt(runs.lockUntil, sql`now()`)),
+          ),
+        )
         .returning();
-      return rowToRun(updated[0]!);
+      return updated[0] ? rowToRun(updated[0]) : "busy";
     },
 
     async persistStep(payload) {
@@ -217,7 +238,10 @@ export function createDrizzleRunRepository(): RunRepository {
         for (const patch of payload.claimPatches) {
           await tx
             .update(claims)
-            .set({ status: patch.status, supersededBy: patch.supersededBy ?? null })
+            .set({
+              status: patch.status,
+              supersededBy: patch.supersededBy ?? null,
+            })
             .where(
               sql`${claims.runId} = ${payload.runId} AND ${claims.id} = ${patch.id}`,
             );
@@ -259,6 +283,7 @@ export function createDrizzleRunRepository(): RunRepository {
 
         for (const r of payload.newReports) {
           await tx.insert(reports).values({
+            id: r.id, // must match the reportId in the report.drafted event (latestReports relies on it)
             orgId: snap.run.orgId,
             runId: payload.runId,
             kind: r.kind,
@@ -294,7 +319,8 @@ export function createDrizzleRunRepository(): RunRepository {
               payload.runPatch.fixAvailableAt ?? snap.run.fixAvailableAt,
             plan: payload.runPatch.plan ?? snap.run.plan,
             triggers: payload.runPatch.triggers ?? snap.run.triggers,
-            replanCounts: payload.runPatch.replanCounts ?? snap.run.replanCounts,
+            replanCounts:
+              payload.runPatch.replanCounts ?? snap.run.replanCounts,
             stepCount: snap.run.stepCount + 1,
             spendUsd: String(
               (payload.runPatch.spendUsd ?? snap.run.spendUsd).toFixed(6),
@@ -339,7 +365,8 @@ function mapClaimRow(row: typeof claims.$inferSelect): ClaimRow {
     releaseId: row.releaseId ?? undefined,
     statement: row.statement,
     vex: (row.vex as ClaimRow["vex"]) ?? undefined,
-    justification: (row.justification as ClaimRow["justification"]) ?? undefined,
+    justification:
+      (row.justification as ClaimRow["justification"]) ?? undefined,
     evidenceIds: row.evidenceIds,
     counterEvidenceIds: row.counterEvidenceIds,
     openQuestions: row.openQuestions,
