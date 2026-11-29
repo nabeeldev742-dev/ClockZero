@@ -6,7 +6,7 @@ describe("GitHub token fallback", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   it("a rejected GITHUB_TOKEN (401) falls back to unauthenticated for public repos", async () => {
-    vi.stubEnv("GITHUB_TOKEN", "bad-token");
+    vi.stubEnv("GITHUB_TOKEN", "ghp_fakeToken123");
     const seenAuth: (string | undefined)[] = [];
     const fakeFetch = (async (_url: string, init?: RequestInit) => {
       const auth = (init?.headers as Record<string, string> | undefined)?.Authorization;
@@ -17,6 +17,6 @@ describe("GitHub token fallback", () => {
 
     const { meta } = await getRepoMeta("o", "app", fakeFetch);
     expect(meta.default_branch).toBe("main");
-    expect(seenAuth).toEqual(["Bearer bad-token", undefined]);
+    expect(seenAuth).toEqual(["Bearer ghp_fakeToken123", undefined]);
   });
 });

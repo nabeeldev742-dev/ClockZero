@@ -59,9 +59,21 @@ function githubHeaders(): Record<string, string> {
     Accept: "application/vnd.github+json",
     "User-Agent": "ClockZero",
   };
-  const token = process.env.GITHUB_TOKEN?.trim();
+  const token = usableToken();
   if (token && !tokenRejected) headers.Authorization = `Bearer ${token}`;
   return headers;
+}
+
+/** The token only if it is one clean value; a mis-pasted multi-line/space value is ignored (never sent, never echoed). */
+function usableToken(): string | undefined {
+  const token = process.env.GITHUB_TOKEN?.trim();
+  if (!token) return undefined;
+  if (!/^[A-Za-z0-9_]+$/.test(token)) {
+    if (!tokenRejected) console.warn("GITHUB_TOKEN is malformed (spaces, quotes or several lines); ignoring it.");
+    tokenRejected = true;
+    return undefined;
+  }
+  return token;
 }
 
 /**
@@ -119,7 +131,7 @@ async function fetchJson<T>(
     }
     throw new GithubRepoError(
       "upstream",
-      err instanceof Error ? err.message : "GitHub request failed",
+      "GitHub request failed", // never carry err.message: it can include request headers
     );
   } finally {
     clearTimeout(timer);

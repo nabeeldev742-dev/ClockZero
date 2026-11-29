@@ -21,7 +21,8 @@ export function mapGithubError(err: GithubRepoError): {
     rate_limited: "GitHub rate limit exceeded",
     not_found: "Repository not found",
     invalid_input: "Invalid repository URL",
-    upstream: `GitHub upstream error (${err.message})`,
+    // Never echo err.message: a failed request's text can contain the Authorization header (token leak, 29 Nov).
+    upstream: "GitHub upstream error",
     archived_ok: "Repository is archived",
   };
   return {

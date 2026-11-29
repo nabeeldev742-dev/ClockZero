@@ -201,7 +201,7 @@ export async function apiScanRepo(repoUrl: string) {
       return { error: e, status: (e.code === "rate_limited" ? 429 : 400) as 400 | 429 };
     }
     return {
-      error: { code: "scan_failed", message: err instanceof Error ? err.message.slice(0, 200) : "Scan failed" },
+      error: { code: "scan_failed", message: "Scan failed: a dependency or vulnerability data service did not respond. Please try again." },
       status: 502 as const,
     };
   }
