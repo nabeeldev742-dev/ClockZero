@@ -214,6 +214,22 @@ export function buildTimelineCards(
         toolArgs: summarizeArgs(p.args),
       };
       card.toolCalls.push(call);
+      if (tool === "repo.fetch" && typeof p.files === "number") {
+        card.notes.push({
+          kind: "repo.fetch",
+          title: "Repository intake",
+          body: `Fetched ${p.files} files`,
+          tone: "info",
+        });
+      }
+      if (tool === "sbom.resolve" && typeof p.releases === "number") {
+        card.notes.push({
+          kind: "sbom.resolve",
+          title: "Dependency resolution",
+          body: `Resolving SBOM for ${p.releases} release(s)…`,
+          tone: "info",
+        });
+      }
     }
     if (ev.kind === "tool.result") {
       const tool = String(p.tool ?? "tool");
@@ -237,6 +253,14 @@ export function buildTimelineCards(
           ok: p.ok !== false,
           fallbackUsed: p.fallbackUsed === true,
           unavailable: p.error === "unavailable",
+        });
+      }
+      if (tool === "sbom.resolve" && p.ok !== false && typeof p.components === "number") {
+        card.notes.push({
+          kind: "sbom.resolve",
+          title: "Dependency resolution",
+          body: `Resolved ${p.components} components via deps.dev`,
+          tone: "info",
         });
       }
     }

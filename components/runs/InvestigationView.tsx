@@ -84,9 +84,20 @@ export function InvestigationView({
           <span className="text-[#2A3446]" aria-hidden>
             /
           </span>
-          <span className="font-display text-[15px] font-semibold">
-            {data.scenario.replace(/-/g, " ")}
-          </span>
+          {data.repo ? (
+            <a
+              href={`https://github.com/${data.repo.owner}/${data.repo.repo}/tree/${data.repo.sha}`}
+              className="font-display text-[15px] font-semibold text-cz-link hover:text-cz-link-hover"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {data.repo.owner}/{data.repo.repo} @ {data.repo.sha.slice(0, 7)}
+            </a>
+          ) : (
+            <span className="font-display text-[15px] font-semibold">
+              {data.scenario.replace(/-/g, " ")}
+            </span>
+          )}
           <span className="cz-chip">{data.cve}</span>
           <span className="cz-chip border-[#33405A] bg-slate-500/10 text-[#B5C0D0]">
             {interaction === "replay" ? "REPLAY" : data.mode.toUpperCase()}
@@ -103,6 +114,16 @@ export function InvestigationView({
       </header>
 
       <main className="mx-auto flex max-w-[1440px] flex-col gap-5 px-7 py-6">
+        {data.events.some(
+          (e) =>
+            e.kind === "run.completed" &&
+            e.payload.reason === "component not present",
+        ) && (
+          <p className="rounded-cz border border-[rgba(61,220,151,.4)] bg-[rgba(61,220,151,.08)] p-4 text-sm text-cz-verified">
+            Component not present — no investigation needed.
+          </p>
+        )}
+
         {data.run.status === "paused_budget" && (
           <p
             className="rounded-cz border border-cz-contested/50 bg-cz-contested/10 p-3 text-sm text-amber-100"

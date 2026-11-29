@@ -28,6 +28,12 @@ export type ApiEventsPayload = {
   scenario: string;
   mode: string;
   matrix: MatrixCellView[];
+  repo?: {
+    owner: string;
+    repo: string;
+    sha: string;
+    permalinkBase: string;
+  } | null;
 };
 
 export type ClaimView = {

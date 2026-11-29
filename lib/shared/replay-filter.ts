@@ -79,6 +79,7 @@ export function filterReplayPayload(
     cve: snapshot.cve,
     scenario: snapshot.scenario,
     mode: "replay",
+    repo: snapshot.repo ?? null,
     matrix: snapshot.matrix.map((cell) =>
       revealed.releaseIds.has(cell.releaseId)
         ? cell

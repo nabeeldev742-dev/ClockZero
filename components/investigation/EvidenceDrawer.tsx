@@ -3,6 +3,10 @@
 import { gsap } from "gsap";
 import { useEffect, useRef, useState } from "react";
 
+import {
+  dependencyPathForEvidence,
+  githubPermalink,
+} from "@/lib/shared/evidence-display";
 import type { EvidenceView } from "@/lib/shared/ui-types";
 
 import { useMotionSafe } from "@/components/motion/useMotionSafe";
@@ -117,7 +121,12 @@ function EvidenceItem({
         {ev.fallbackUsed && <Badge tone="warning">Snapshot</Badge>}
         {unavailable && <Badge tone="muted">Source unavailable</Badge>}
       </div>
-      <EvidenceSource source={ev.source} />
+      <EvidenceSource source={ev.source} permalink={githubPermalink(ev)} />
+      {dependencyPathForEvidence(ev) && (
+        <p className="mt-2 font-mono text-xs text-cz-secondary">
+          {dependencyPathForEvidence(ev)}
+        </p>
+      )}
       <EvidenceLocation location={ev.location} kind={ev.kind} />
       <ExcerptBlock
         kind={ev.kind}
@@ -133,20 +142,26 @@ function EvidenceItem({
   );
 }
 
-function EvidenceSource({ source }: { source: Record<string, unknown> }) {
+function EvidenceSource({
+  source,
+  permalink,
+}: {
+  source: Record<string, unknown>;
+  permalink?: string;
+}) {
   const name = String(source.name ?? "source");
-  const url = typeof source.url === "string" ? source.url : undefined;
+  const url = permalink ?? (typeof source.url === "string" ? source.url : undefined);
   const retrieved = String(source.retrievedAt ?? "");
   return (
     <p className="mt-1 break-words text-xs text-slate-400">
       {url ? (
         <a
           href={url}
-          className="text-sky-300 underline focus-visible:ring-2 focus-visible:ring-sky-400"
+          className="cz-link text-sm no-underline hover:underline"
           rel="noopener noreferrer"
           target="_blank"
         >
-          {name}
+          View on GitHub ↗
         </a>
       ) : (
         name
