@@ -1,10 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import {
+  ArrowLeft,
+  Bell,
+  Check,
+  FileJson,
+  FileText,
+  Megaphone,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { AgentOrb } from "@/components/agents/AgentOrb";
 import { SiteFooter } from "@/components/ui/SiteFooter";
+import { ReportsPageSkeleton } from "@/components/ui/Skeleton";
 import { CountUp } from "@/components/motion/CountUp";
 import { fleetEuSummary } from "@/lib/shared/fleet-display";
 import { hasReportableRelease } from "@/lib/shared/investigation-view";
@@ -14,9 +23,20 @@ import {
 } from "@/lib/shared/room-view";
 import { filterReplayPayload } from "@/lib/shared/replay-filter";
 import type { ReplayRecording } from "@/lib/shared/replay-types";
+import { reportToMarkdown } from "@/lib/shared/report-text";
 import type { ApiEventsPayload, ClaimView, ReportView } from "@/lib/shared/ui-types";
 
 type Tab = "early_warning" | "notification" | "user_advisory" | "csaf";
+
+const TAB_META: Record<
+  Tab,
+  { label: string; Icon: typeof FileText }
+> = {
+  early_warning: { label: "Early warning", Icon: FileText },
+  notification: { label: "Notification", Icon: Bell },
+  user_advisory: { label: "User advisory", Icon: Megaphone },
+  csaf: { label: "CSAF VEX", Icon: FileJson },
+};
 
 type Props =
   | { variant: "live"; runId: string }
@@ -115,9 +135,7 @@ export function ReportsWorkspace(props: Props) {
   }, [data?.run.clocks]);
 
   if (!data) {
-    return (
-      <p className="cz-room p-10 text-cz-secondary">Loading reports…</p>
-    );
+    return <ReportsPageSkeleton />;
   }
 
   const reportableReleases = data.decisions
@@ -153,12 +171,65 @@ export function ReportsWorkspace(props: Props) {
     ? mainCountdown(clocks.deadlines.earlyWarningDue)
     : "—";
 
+  const reportMetaBase = {
+    cve: data.cve,
+    productOrRelease: primaryRelease
+      ? releaseShortLabel(primaryRelease)
+      : data.repo
+        ? `${data.repo.owner}/${data.repo.repo}`
+        : data.scenario,
+    generatedAt: clocks?.awarenessAt ?? new Date().toISOString(),
+  };
+
+  const markdownForKind = (kind: ReportView["kind"]) => {
+    const r = reportByKind.get(kind);
+    if (!r) return "";
+    return reportToMarkdown(
+      r,
+      {
+        ...reportMetaBase,
+        status: r.status,
+        approver: r.status === "approved" ? approver || undefined : undefined,
+        kind,
+      },
+      data.claims,
+    );
+  };
+
+  const downloadSubmissionPack = async () => {
+    let csaf: unknown;
+    let evidencePack: unknown;
+    if (props.variant === "live") {
+      const id = props.runId;
+      const [c, e] = await Promise.all([
+        fetch(`/api/runs/${id}/export?type=csaf`).then((r) => r.json()),
+        fetch(`/api/runs/${id}/export?type=evidence-pack`).then((r) => r.json()),
+      ]);
+      csaf = c;
+      evidencePack = e;
+    } else {
+      csaf = recording?.exports?.csaf;
+      evidencePack = recording?.exports?.evidencePack;
+    }
+    downloadBlob("submission-pack.json", {
+      earlyWarning: markdownForKind("early_warning"),
+      notification: markdownForKind("notification"),
+      userAdvisory: markdownForKind("user_advisory"),
+      csaf,
+      evidencePack,
+    });
+  };
+
   return (
     <div className="cz-room min-h-screen">
       <header className="border-b border-[#161C28]">
         <div className="cz-container flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
-          <Link href={roomHref} className="cz-link shrink-0 text-sm">
-            ← Investigation
+          <Link
+            href={roomHref}
+            className="cz-link inline-flex shrink-0 items-center gap-1.5 text-sm"
+          >
+            <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            Investigation
           </Link>
           <span className="text-[#2A3446]" aria-hidden>
             /
@@ -174,7 +245,7 @@ export function ReportsWorkspace(props: Props) {
         </div>
       </header>
 
-      <main className="cz-container flex flex-col gap-5 py-6">
+      <main className="cz-container cz-app-main flex flex-col gap-6">
         {(primaryRelease || fleet.hasData || reportable || clocks) && (
           <section
             aria-label="What you are filing"
@@ -213,36 +284,55 @@ export function ReportsWorkspace(props: Props) {
         )}
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-          <section className="cz-panel-room relative overflow-hidden lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
+          <section className="cz-glass relative mx-auto w-full max-w-3xl overflow-hidden lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
             <div
               role="tablist"
               aria-label="Report kind"
               className="flex flex-wrap gap-1.5 border-b border-[#1A2130] p-3"
             >
-              {(
-                [
-                  ["early_warning", "Early warning"],
-                  ["notification", "Notification"],
-                  ["user_advisory", "User advisory"],
-                  ["csaf", "CSAF VEX"],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === id}
-                  className={`h-10 rounded-[10px] border px-4 text-sm font-medium ${
-                    tab === id
-                      ? "border-[#2A3446] bg-white/[0.06] text-white"
-                      : "border-transparent text-cz-secondary"
-                  }`}
-                  onClick={() => setTab(id)}
-                >
-                  {label}
-                </button>
-              ))}
+              {(Object.keys(TAB_META) as Tab[]).map((id) => {
+                const { label, Icon } = TAB_META[id];
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === id}
+                    className={`inline-flex h-10 items-center gap-2 rounded-control border px-4 text-sm font-medium ${
+                      tab === id
+                        ? "border-cz-border bg-white/[0.06] text-white"
+                        : "border-transparent text-cz-secondary"
+                    }`}
+                    onClick={() => setTab(id)}
+                  >
+                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+                    {label}
+                  </button>
+                );
+              })}
             </div>
+            <p className="border-b border-[#1A2130] px-4 pb-3 text-xs leading-relaxed text-cz-muted">
+              Submit through ENISA&apos;s single reporting platform to your national
+              CSIRT. ClockZero prepares the content; a human submits.
+            </p>
+            {activeReport && tab !== "csaf" && (
+              <ReportTextActions
+                tab={tab}
+                markdown={reportToMarkdown(
+                  activeReport,
+                  {
+                    ...reportMetaBase,
+                    status: activeReport.status,
+                    approver:
+                      activeReport.status === "approved"
+                        ? approver || undefined
+                        : undefined,
+                    kind: activeReport.kind,
+                  },
+                  data.claims,
+                )}
+              />
+            )}
             <p
               className="pointer-events-none absolute left-1/2 top-72 -translate-x-1/2 rotate-[-14deg] font-display text-[100px] font-bold tracking-widest text-white/[0.025] sm:text-[140px]"
               aria-hidden
@@ -296,7 +386,7 @@ export function ReportsWorkspace(props: Props) {
           </section>
 
           <aside className="flex flex-col gap-5">
-            <section className="cz-panel-room flex flex-col p-5">
+            <section className="cz-glass flex flex-col p-6">
               <span className="cz-eyebrow mb-3.5">Proof for the selected sentence</span>
               {selected ? (
                 <>
@@ -313,8 +403,13 @@ export function ReportsWorkspace(props: Props) {
                           {c.type}
                         </span>
                         {c.status === "accepted" && (
-                          <span className="mt-2 flex w-fit items-center gap-2 rounded-lg border border-[rgba(61,220,151,.4)] bg-[rgba(61,220,151,.1)] px-3 py-1.5 text-[13px] font-semibold tracking-wide text-cz-verified">
-                            ✓ Verified by Auditor
+                          <span className="mt-2 flex w-fit items-center gap-2 rounded-control border border-cz-success/40 bg-cz-success/10 px-3 py-1.5 text-xs font-semibold text-cz-success">
+                            <Check
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden
+                            />
+                            Verified by Auditor
                           </span>
                         )}
                         <p className="mt-2 text-sm text-cz-secondary">{c.statement}</p>
@@ -387,6 +482,13 @@ export function ReportsWorkspace(props: Props) {
                   )}
                 </form>
               )}
+              <button
+                type="button"
+                className="cz-btn-primary h-11 w-full text-sm"
+                onClick={() => void downloadSubmissionPack()}
+              >
+                Download submission pack
+              </button>
               <DownloadLinks
                 liveRunId={props.variant === "live" ? props.runId : undefined}
                 exports={recording?.exports}
@@ -486,12 +588,56 @@ function downloadBlob(filename: string, data: unknown) {
   const blob = new Blob([JSON.stringify(data, null, 2)], {
     type: "application/json",
   });
+  triggerDownload(filename, blob);
+}
+
+function downloadTextFile(filename: string, content: string) {
+  triggerDownload(filename, new Blob([content], { type: "text/markdown;charset=utf-8" }));
+}
+
+function triggerDownload(filename: string, blob: Blob) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+function ReportTextActions({
+  tab,
+  markdown,
+}: {
+  tab: Tab;
+  markdown: string;
+}) {
+  const [copied, setCopied] = useState(false);
+  const fname = `${tab.replace(/_/g, "-")}.md`;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-[#1A2130] px-4 py-3">
+      <button type="button" className="cz-ctl text-sm" onClick={() => void copy()}>
+        {copied ? "Copied" : "Copy text"}
+      </button>
+      <button
+        type="button"
+        className="cz-ctl text-sm"
+        onClick={() => downloadTextFile(fname, markdown)}
+      >
+        Download .md
+      </button>
+    </div>
+  );
 }
 
 function DownloadLinks({
@@ -562,7 +708,13 @@ function CsafTab({
       : fetched;
   return (
     <pre className="max-h-96 overflow-auto font-mono text-xs text-cz-text">
-      {json ?? "Loading…"}
+      {json ?? (
+        <span className="block space-y-2 p-4">
+          <span className="cz-skeleton block h-4 w-full" />
+          <span className="cz-skeleton block h-4 w-11/12" />
+          <span className="cz-skeleton block h-4 w-10/12" />
+        </span>
+      )}
     </pre>
   );
 }
