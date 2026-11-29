@@ -194,7 +194,7 @@ export function AboutContent() {
                 key={a.id}
                 className="cz-glass flex items-start gap-4 p-6"
               >
-                <AgentOrb agent={a.id} size="sm" state="waiting" showHalo />
+                <AgentOrb agent={a.id} size="sm" identity showHalo />
                 <div className="min-w-0 flex flex-col gap-1.5">
                   <h3 className="font-display text-base font-semibold">
                     {a.title}

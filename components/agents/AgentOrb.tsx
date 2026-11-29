@@ -12,6 +12,8 @@ type Props = {
   className?: string;
   label?: string;
   showHalo?: boolean;
+  /** Show the agent's own colours and icon at full strength, without motion (About page, legends). */
+  identity?: boolean;
 };
 
 const CORE: Record<
@@ -50,13 +52,14 @@ export function AgentOrb({
   className,
   label,
   showHalo = true,
+  identity = false,
 }: Props) {
   const wrap = ORB_SIZE_PX[size];
   const orb = Math.round(wrap * (84 / 132));
   const icon = Math.round(orb * (30 / 84));
   const palette = CORE[agent];
-  const waiting = state === "waiting";
-  const working = state === "working";
+  const waiting = state === "waiting" && !identity;
+  const working = state === "working" && !identity;
   const done = state === "done";
   const sentBack = state === "sent_back";
 

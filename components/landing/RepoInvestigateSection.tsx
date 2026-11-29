@@ -214,8 +214,9 @@ export function RepoInvestigateSection({ liveMode, liveRunsLeft }: Props) {
                     type="button"
                     className="cz-chip hover:border-cz-info/40"
                     onClick={() => {
+                      // Fill only; the user starts the scan with "Scan repository".
                       setRepoUrl(ex.repoUrl);
-                      void runScan(ex.repoUrl);
+                      document.getElementById("repo-scan-url")?.focus();
                     }}
                   >
                     {ex.label}
