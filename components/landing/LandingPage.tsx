@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PlayCircle, ScanSearch } from "lucide-react";
 
 import { SiteFooter } from "@/components/ui/SiteFooter";
 import { SiteHeader } from "@/components/ui/SiteHeader";
@@ -56,12 +57,12 @@ export function LandingPage() {
             EU CYBER RESILIENCE ACT · ART. 14 · REPORTING OBLIGATIONS FROM 11 SEP
             2026
           </span>
-          <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl lg:text-[68px]">
+          <h1 className="cz-h1 text-cz-text">
             Every second counts.
             <br />
-            <span className="text-cz-ember">Every claim needs proof.</span>
+            <span className="text-cz-accent">Every claim needs proof.</span>
           </h1>
-          <p className="max-w-xl text-lg leading-relaxed text-cz-secondary">
+          <p className="cz-prose text-cz-body-lg text-cz-secondary">
             When a vulnerability is exploited, the EU gives manufacturers 24
             hours to report it. Six AI agents read your code, check each
             other&apos;s evidence, and tell you which releases are affected —
@@ -73,13 +74,15 @@ export function LandingPage() {
               onClick={() => scrollToId("github-repo", "repo-scan-url")}
               className="cz-btn-primary shrink-0 whitespace-nowrap"
             >
+              <ScanSearch className="h-5 w-5" strokeWidth={1.75} aria-hidden />
               Scan a GitHub repo
             </button>
             <button
               type="button"
               onClick={() => scrollToId("drills")}
-              className="cz-btn-ghost shrink-0 whitespace-nowrap"
+              className="cz-btn-secondary shrink-0 whitespace-nowrap"
             >
+              <PlayCircle className="h-5 w-5" strokeWidth={1.75} aria-hidden />
               Watch a recorded drill
             </button>
           </div>
@@ -103,7 +106,7 @@ export function LandingPage() {
       <section id="how" className="cz-section scroll-mt-24">
         <div className="cz-container space-y-3">
           <span className="cz-eyebrow">How a run unfolds</span>
-          <h2 className="max-w-3xl font-display text-3xl font-semibold tracking-tight sm:text-[40px]">
+          <h2 className="cz-h2 max-w-3xl">
             Agents gather evidence. The Auditor demands proof. Code applies the
             law.
           </h2>

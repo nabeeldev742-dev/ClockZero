@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClockZero — About</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090E}
+a{color:#9DB8FF;text-decoration:none}a:hover{color:#C9D7FF}
+.g{background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018));border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 24px 60px -30px rgba(0,0,0,.7);border-radius:16px}
+.eye{font:500 12px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#FF9B73}
+.h2{margin:0;font:600 32px/38px 'Space Grotesk',sans-serif;letter-spacing:-0.02em;color:#F4F6FA}
+.wrap{max-width:1120px;margin:0 auto;padding:0 32px}
+.orb{flex:none;width:52px;height:52px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.22),rgba(255,255,255,0) 46%),radial-gradient(circle at 50% 62%,#1B2333,#0C1018 70%)}
+.lc{display:flex;flex-direction:column;gap:6px;padding:18px 20px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.025);transition:border-color .15s ease-out}
+.lc:hover{border-color:rgba(255,255,255,.2)}
+</style>
+</helmet>
+<div style="background: radial-gradient(1000px 520px at 30% -10%, rgba(122,162,255,.09), rgba(7,9,14,0) 60%), radial-gradient(800px 460px at 90% 0%, rgba(255,122,69,.08), rgba(7,9,14,0) 60%), #07090E; color: #E8ECF4; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 24px;">
+<header style="border-bottom: 1px solid rgba(255,255,255,.06); background: rgba(7,9,14,.72); backdrop-filter: blur(14px);">
+<div class="wrap" style="display: flex; align-items: center; gap: 24px; height: 68px;">
+<a href="Landing.dc.html" style="display: flex; align-items: center; gap: 10px; color: #E8ECF4;"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11" fill="none" stroke="#2A3346" stroke-width="2"></circle><path d="M13 2 A11 11 0 0 1 24 13" fill="none" stroke="#FF7A45" stroke-width="2.4" stroke-linecap="round"></path><circle cx="13" cy="13" r="2.4" fill="#FF7A45"></circle></svg><span style="font: 600 18px 'Space Grotesk', sans-serif;">ClockZero</span></a>
+<nav style="flex: 1; display: flex; justify-content: center; gap: 28px; font-size: 14px;" aria-label="Main"><a href="Landing.dc.html" style="color: #A7B0C2;">Scan a repo</a><a href="Landing.dc.html" style="color: #A7B0C2;">How it works</a><a href="Landing.dc.html" style="color: #A7B0C2;">Drills</a><a href="#" style="color: #F4F6FA;" aria-current="page">About</a></nav>
+<span style="width: 110px;"></span>
+</div>
+</header>
+
+<section class="wrap" style="padding-top: 96px; padding-bottom: 72px; display: flex; flex-direction: column; gap: 22px; max-width: 880px;">
+<span class="eye">About</span>
+<h1 style="margin: 0; font: 600 56px/60px 'Space Grotesk', sans-serif; letter-spacing: -0.03em; color: #F4F6FA;">An incident desk that shows its work.</h1>
+<p style="margin: 0; font-size: 19px; line-height: 30px; color: #A7B0C2; max-width: 64ch;">When a vulnerability in your product is actively exploited, the EU Cyber Resilience Act gives you 24 hours to send an early warning. ClockZero finds out which of your releases are affected, proves it with evidence, and drafts the reports for a human to approve.</p>
+</section>
+
+<section class="wrap" style="padding-bottom: 96px; display: flex; flex-direction: column; gap: 28px;">
+<h2 class="h2">The six agents</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="6">
+<div class="g" style="padding: 24px; display: flex; gap: 16px; align-items: flex-start;">
+<span class="orb" style="box-shadow: inset 0 0 0 1px {{a.ring}}, 0 0 26px -8px {{a.ring}};"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{a.color}}" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 6px;"><span style="font: 600 18px 'Space Grotesk', sans-serif; color: #F4F6FA;">{{a.name}}</span><span style="font-size: 15px; color: #A7B0C2;">{{a.text}}</span></span>
+</div>
+</sc-for>
+</div>
+</section>
+
+<section class="wrap" style="padding-bottom: 96px; display: flex; flex-wrap: wrap; gap: 48px;">
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 20px;">
+<h2 class="h2">How strong is the evidence?</h2>
+<div class="g" style="padding: 8px 22px;">
+<sc-for list="{{levels}}" as="l" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,.05);">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; background: {{l.bg}}; border: 1px solid {{l.bd}};">
+<span style="font: 600 14px/14px 'JetBrains Mono', monospace; color: {{l.fg}};">{{l.k}}</span>
+<span style="display: flex; gap: 2px;"><span style="width: 4px; height: 4px; border-radius: 50%; background: {{l.d1}};"></span><span style="width: 4px; height: 4px; border-radius: 50%; background: {{l.d2}};"></span><span style="width: 4px; height: 4px; border-radius: 50%; background: {{l.d3}};"></span><span style="width: 4px; height: 4px; border-radius: 50%; background: {{l.d4}};"></span></span>
+</span>
+<span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 600; font-size: 15px; color: #F4F6FA;">{{l.h}}</span><span style="font-size: 14px; color: #A7B0C2;">{{l.t}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 20px;">
+<h2 class="h2">Safety and honesty</h2>
+<div class="g" style="padding: 8px 22px;">
+<sc-for list="{{safety}}" as="s" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.05);">
+<span style="flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(61,220,151,.10); border: 1px solid rgba(61,220,151,.28);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6FE3AE" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{s.icon}}"></path></svg></span>
+<span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 600; font-size: 15px; color: #F4F6FA;">{{s.h}}</span><span style="font-size: 14px; color: #A7B0C2;">{{s.t}}</span></span>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section class="wrap" style="padding-bottom: 112px; display: flex; flex-wrap: wrap; gap: 48px;">
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 16px;">
+<h2 class="h2">Works with</h2>
+<div class="g" style="padding: 8px 22px;">
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(122,162,255,.10); border: 1px solid rgba(122,162,255,.28);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9DB8FF" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5a3 3 0 0 0-.9-2.4c3-.3 6-1.4 6-6.5a5 5 0 0 0-1.4-3.5 4.7 4.7 0 0 0-.1-3.5s-1.1-.3-3.6 1.4a12.4 12.4 0 0 0-6.5 0C6 1.3 4.9 1.6 4.9 1.6a4.7 4.7 0 0 0-.1 3.5A5 5 0 0 0 3.4 8.6c0 5 3 6.2 6 6.5a3 3 0 0 0-.9 2.4V21"></path></svg></span><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 600; font-size: 15px; color: #F4F6FA;">Public GitHub repositories</span><span style="font-size: 14px; color: #A7B0C2;">Up to 60 MB per repository</span></span></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(122,162,255,.10); border: 1px solid rgba(122,162,255,.28);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9DB8FF" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"></path><path d="M3 7l9 5 9-5M12 12v10"></path></svg></span><span style="display: flex; flex-direction: column; gap: 2px;"><span style="font-weight: 600; font-size: 15px; color: #F4F6FA;">Maven · Gradle · npm · Python · Go</span><span style="font-size: 14px; color: #A7B0C2;">Every dependency version resolved, including transitive ones</span></span></div>
+<div style="display: flex; align-items: center; gap: 14px; padding: 14px 0;"><span style="flex: none; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: rgba(255,122,69,.10); border: 1px solid rgba(255,122,69,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FF9B73" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></span><span style="display: flex; flex-direction: column; gap: 2px;"><span style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: #F4F6FA;">Private repositories <span style="height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 999px; background: rgba(255,122,69,.14); color: #FFB291; font-size: 11px; font-weight: 600;">Coming soon</span></span><span style="font-size: 14px; color: #A7B0C2;">Secure read-only access through a GitHub App</span></span></div>
+</div>
+</div>
+<div style="flex: 1 1 420px; display: flex; flex-direction: column; gap: 16px;">
+<h2 class="h2">Sources</h2>
+<a href="#" class="lc"><span style="font-weight: 600; color: #F4F6FA;">EU Cyber Resilience Act — reporting obligations</span><span style="font: 400 13px 'JetBrains Mono', monospace; color: #6F788C;">digital-strategy.ec.europa.eu</span></a>
+<a href="#" class="lc"><span style="font-weight: 600; color: #F4F6FA;">CISA Known Exploited Vulnerabilities catalog</span><span style="font: 400 13px 'JetBrains Mono', monospace; color: #6F788C;">cisa.gov</span></a>
+<a href="#" class="lc"><span style="font-weight: 600; color: #F4F6FA;">OSV — open source vulnerability database</span><span style="font: 400 13px 'JetBrains Mono', monospace; color: #6F788C;">osv.dev</span></a>
+</div>
+</section>
+
+<footer style="border-top: 1px solid rgba(255,255,255,.06);">
+<div class="wrap" style="padding-top: 24px; padding-bottom: 24px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; font-size: 13px; color: #6F788C;">
+<span>ClockZero — built for SSI Agent-A-Thon 2026</span>
+<span>Nordwerk and its fleet are fictional (SIMULATED). Vulnerability data is live and public. Drafts, not legal advice.</span>
+</div>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      agents: [
+        { name: 'Coordinator', text: 'Plans the investigation and re-plans when the Auditor rejects work.', icon: 'M6 3v12M18 9a3 3 0 1 0 0-.01M6 21a3 3 0 1 0 0-.01M18 12c0 4-6 3-12 6', color: '#9DB8FF', ring: 'rgba(122,162,255,.45)' },
+        { name: 'Intel', text: 'Gathers facts: bills of materials, OSV, the CISA exploited list, EUVD, EPSS, fleet and incidents.', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3', color: '#9DB8FF', ring: 'rgba(122,162,255,.45)' },
+        { name: 'Investigator', text: 'Reads the source and build files to decide whether the vulnerable code path is reachable.', icon: 'M16 18l6-6-6-6M8 6l-6 6 6 6', color: '#9DB8FF', ring: 'rgba(122,162,255,.45)' },
+        { name: 'Verifier', text: 'Re-checks the verdict independently and confirms the fix.', icon: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4zM9 12l2 2 4-4', color: '#6FE3AE', ring: 'rgba(61,220,151,.45)' },
+        { name: 'Auditor', text: 'Sees only claims and the evidence they cite — accepts, rejects or asks for more.', icon: 'M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zM9 12l2 2 4-4', color: '#FF8A96', ring: 'rgba(255,92,108,.5)' },
+        { name: 'Reporting', text: 'Drafts the 24 h, 72 h and user reports sentence by sentence, each linked to verified claims.', icon: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4', color: '#FF9B73', ring: 'rgba(255,122,69,.45)' }
+      ],
+      levels: [
+        { k: 'E1', h: 'Component present', t: 'The vulnerable library is in the release’s bill of materials', bg: 'rgba(122,162,255,.08)', bd: 'rgba(122,162,255,.22)', fg: '#B6C9FF', d1: '#7AA2FF', d2: 'rgba(255,255,255,.15)', d3: 'rgba(255,255,255,.15)', d4: 'rgba(255,255,255,.15)' },
+        { k: 'E2', h: 'Actively exploited', t: 'Listed by CISA or the EU as exploited in the wild', bg: 'rgba(122,162,255,.12)', bd: 'rgba(122,162,255,.3)', fg: '#C9D7FF', d1: '#7AA2FF', d2: '#7AA2FF', d3: 'rgba(255,255,255,.15)', d4: 'rgba(255,255,255,.15)' },
+        { k: 'E3', h: 'Code path reachable', t: 'Attacker input reaches the vulnerable code in this release', bg: 'rgba(255,122,69,.10)', bd: 'rgba(255,122,69,.3)', fg: '#FFB291', d1: '#FF7A45', d2: '#FF7A45', d3: '#FF7A45', d4: 'rgba(255,255,255,.15)' },
+        { k: 'E4', h: 'Exploited in your product', t: 'An incident shows this product being attacked', bg: 'rgba(255,92,108,.12)', bd: 'rgba(255,92,108,.35)', fg: '#FF8A96', d1: '#FF5C6C', d2: '#FF5C6C', d3: '#FF5C6C', d4: '#FF5C6C' }
+      ],
+      safety: [
+        { h: 'Spending is capped', t: 'A live-mode switch, a daily limit per visitor and hard budget caps', icon: 'M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' },
+        { h: 'Tamper-evident log', t: 'Every event is hash-chained, so anyone can verify the history', icon: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7' },
+        { h: 'Clearly labelled demo data', t: 'Fictional company data always carries a SIMULATED label', icon: 'M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z' },
+        { h: 'Never guesses', t: 'Says “absence not proven” when a version can’t be resolved', icon: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-4.3-4.3M8.5 11h5' },
+        { h: 'A person signs off', t: 'Nothing is sent until a human approves the draft', icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM16 11l2 2 4-4' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useState } from "react";
 
@@ -30,20 +31,31 @@ const SUGGESTED_REPOS: { label: string; repoUrl: string }[] = [
     label: "Node.js systeminformation",
     repoUrl: "https://github.com/ForbiddenProgrammer/CVE-2021-21315-PoC",
   },
-  // ActiveMQ-RCE removed 29 Nov: it is an exploit tool, not an application; the model declines to analyse its
-  // payload code (empty answers), so the Investigator step is skipped. Suggest real vulnerable apps only.
   {
     label: "Spring PetClinic (real project)",
     repoUrl: "https://github.com/spring-projects/spring-petclinic/tree/d381fb6",
   },
 ];
 
-const LIMITS = [
-  "Public GitHub repos only. Download up to 60 MB; up to 8 MB of source/build files are read.",
-  "Maven (pom.xml), Gradle (build.gradle/.kts), npm (package-lock.json v1–v3, or package.json with exact versions), Python (requirements*.txt with ==), Go (go.mod).",
-  "Monorepos: the first 40 direct dependencies per build file are resolved in depth.",
-  'If something cannot be resolved, ClockZero says so — it never guesses a version and never claims "not present" without a complete bill of materials.',
-];
+function ComingSoonPill() {
+  return (
+    <span className="inline-flex h-5 items-center rounded-pill bg-cz-accent/15 px-2 text-[11px] font-semibold text-[#FFB291]">
+      Coming soon
+    </span>
+  );
+}
+
+function ScanPanelFooter() {
+  return (
+    <div className="grid gap-2 border-t border-cz-border pt-4 text-sm text-cz-muted sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-8">
+      <span>Public GitHub repos up to 60 MB</span>
+      <span>Maven · Gradle · npm · Python · Go</span>
+      <span className="inline-flex flex-wrap items-center gap-2">
+        Private repos <ComingSoonPill />
+      </span>
+    </div>
+  );
+}
 
 type Props = {
   liveMode: boolean;
@@ -145,107 +157,107 @@ export function RepoInvestigateSection({ liveMode, liveRunsLeft }: Props) {
   return (
     <section
       id="github-repo"
-      className="cz-section scroll-mt-24 border-t border-[#141A25] pt-16 lg:pt-24"
+      className="cz-section scroll-mt-24 border-t border-cz-border"
     >
-      <div className="cz-container space-y-6">
-      <div className="max-w-3xl space-y-3">
-        <span className="cz-eyebrow">Run live on real code</span>
-        <h2 className="font-display text-3xl font-semibold tracking-tight sm:text-[40px]">
-          Point ClockZero at a public GitHub repo.
-        </h2>
-        <p className="text-cz-secondary">
-          ClockZero reads the build files, resolves every dependency version and
-          checks them against OSV and CISA&apos;s list of actively exploited
-          vulnerabilities — free, no AI. Then you pick a vulnerability and six
-          agents investigate it.
-        </p>
-      </div>
-
-      <div className="cz-panel flex min-h-[12rem] w-full flex-col gap-4 p-6 sm:p-8">
-        {!showResults && (
-          <>
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
-              <label
-                htmlFor={inputId}
-                className="flex min-w-0 flex-1 flex-col gap-1.5 text-sm"
-              >
-                <span className="text-cz-secondary">GitHub URL</span>
-                <input
-                  id={inputId}
-                  type="url"
-                  value={repoUrl}
-                  onChange={(e) => setRepoUrl(e.target.value)}
-                  placeholder="https://github.com/owner/repo"
-                  className="h-11 rounded-[10px] border border-[#2A3446] bg-[#05070C] px-3.5 font-mono text-sm text-cz-text"
-                />
-              </label>
-              <button
-                type="button"
-                disabled={scanning || !repoUrl.trim()}
-                onClick={() => void runScan(repoUrl)}
-                className="cz-btn-primary h-11 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                Scan repository
-              </button>
-            </div>
-
-            <div className="flex flex-wrap gap-2 [&>.cz-chip]:m-0">
-              {SUGGESTED_REPOS.map((ex) => (
-                <button
-                  key={ex.repoUrl}
-                  type="button"
-                  className="cz-chip hover:border-[#4A5B7A]"
-                  onClick={() => {
-                    setRepoUrl(ex.repoUrl);
-                    void runScan(ex.repoUrl);
-                  }}
-                >
-                  {ex.label}
-                </button>
-              ))}
-            </div>
-
-            {scanning && (
-              <p
-                id={progressId}
-                className="text-sm text-cz-secondary"
-                aria-live="polite"
-              >
-                {SCAN_PROGRESS[progressIdx]}
-              </p>
-            )}
-
-            <ul className="grid gap-2 text-xs text-cz-muted md:grid-cols-2 md:gap-x-8 md:gap-y-2">
-              {LIMITS.map((line) => (
-                <li key={line} className="list-inside list-disc">
-                  {line}
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        {showResults && result && (
-          <ScanResults
-            result={result}
-            selectedCve={selectedCve}
-            onSelectCve={setSelectedCve}
-            liveMode={liveMode}
-            liveRunsLeft={liveRunsLeft}
-            investBusy={investBusy}
-            onInvestigate={() => void investigate()}
-            onReset={() => {
-              resetScan();
-            }}
-          />
-        )}
-
-        {error && (
-          <p className="text-sm text-cz-rose" role="alert">
-            {error}
+      <div className="cz-container flex flex-col gap-7">
+        <div className="max-w-3xl space-y-3">
+          <span className="cz-eyebrow">Run live on real code</span>
+          <h2 className="cz-h2">Point ClockZero at a public GitHub repo.</h2>
+          <p className="cz-prose text-cz-body-lg text-cz-secondary">
+            It reads the build files, resolves every dependency version and
+            checks them against OSV and CISA&apos;s list of actively exploited
+            vulnerabilities. Free, no AI. Then you pick one and six agents
+            investigate it.
           </p>
-        )}
-      </div>
+        </div>
+
+        <div className="cz-glass flex w-full flex-col gap-5 p-6 sm:p-7">
+          {!showResults && (
+            <>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end">
+                <label
+                  htmlFor={inputId}
+                  className="flex min-w-0 flex-1 flex-col gap-2 text-sm"
+                >
+                  <span className="text-cz-secondary">GitHub repository</span>
+                  <input
+                    id={inputId}
+                    type="url"
+                    value={repoUrl}
+                    onChange={(e) => setRepoUrl(e.target.value)}
+                    placeholder="https://github.com/owner/repo"
+                    className="h-11 rounded-control border border-cz-border bg-[#05070C] px-3.5 font-mono text-sm text-cz-text"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={scanning || !repoUrl.trim()}
+                  onClick={() => void runScan(repoUrl)}
+                  className="cz-btn-primary h-11 shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {scanning && (
+                    <Loader2
+                      className="h-4 w-4 animate-spin"
+                      strokeWidth={1.75}
+                      aria-hidden
+                    />
+                  )}
+                  Scan repository
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-sm text-cz-muted">Suggested repos</span>
+                {SUGGESTED_REPOS.map((ex) => (
+                  <button
+                    key={ex.repoUrl}
+                    type="button"
+                    className="cz-chip hover:border-cz-info/40"
+                    onClick={() => {
+                      setRepoUrl(ex.repoUrl);
+                      void runScan(ex.repoUrl);
+                    }}
+                  >
+                    {ex.label}
+                  </button>
+                ))}
+              </div>
+
+              {scanning && (
+                <p
+                  id={progressId}
+                  className="text-sm text-cz-secondary"
+                  aria-live="polite"
+                >
+                  {SCAN_PROGRESS[progressIdx]}
+                </p>
+              )}
+            </>
+          )}
+
+          {showResults && result && (
+            <ScanResults
+              result={result}
+              selectedCve={selectedCve}
+              onSelectCve={setSelectedCve}
+              liveMode={liveMode}
+              liveRunsLeft={liveRunsLeft}
+              investBusy={investBusy}
+              onInvestigate={() => void investigate()}
+              onReset={() => {
+                resetScan();
+              }}
+            />
+          )}
+
+          {error && (
+            <p className="text-sm text-cz-danger" role="alert">
+              {error}
+            </p>
+          )}
+
+          <ScanPanelFooter />
+        </div>
       </div>
     </section>
   );
@@ -283,7 +295,7 @@ function ScanResults({
       )}
 
       {result.exploited.length === 0 ? (
-        <div className="rounded-[14px] border border-[rgba(61,220,151,.4)] bg-[rgba(61,220,151,.08)] p-4 text-sm text-cz-verified">
+        <div className="rounded-control border border-cz-verified/40 bg-cz-verified/10 p-4 text-sm text-cz-verified">
           No actively exploited vulnerabilities found. No CRA 24-hour reporting
           clock starts.
         </div>
@@ -368,10 +380,10 @@ function FindingCard({
           onSelect();
         }
       }}
-      className={`flex w-full flex-col gap-2 rounded-[14px] border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-cz-agent ${
+      className={`flex w-full flex-col gap-2 rounded-control border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:ring-cz-agent ${
         selected
-          ? "border-[rgba(122,162,255,.45)] bg-[rgba(122,162,255,.07)]"
-          : "border-[#1F2737] bg-[rgba(10,14,22,.4)] hover:border-[#3A4862]"
+          ? "border-cz-agent/45 bg-cz-agent/10"
+          : "border-cz-border bg-cz-panel/40 hover:border-cz-border-strong"
       }`}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -379,7 +391,7 @@ function FindingCard({
           {finding.cve}
         </span>
         {finding.knownRansomware === "Known" && (
-          <span className="cz-chip border-[rgba(255,92,108,.45)] bg-[rgba(255,92,108,.1)] text-cz-rose">
+          <span className="cz-chip border-cz-danger/45 bg-cz-danger/10 text-cz-danger">
             Known ransomware use
           </span>
         )}

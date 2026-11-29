@@ -62,12 +62,10 @@ export function WhatYouGet() {
   return (
     <section className="cz-section">
       <div className="cz-container space-y-8">
-        <h2 className="font-display text-3xl font-semibold tracking-tight">
-          What you get
-        </h2>
+        <h2 className="cz-h2">What you get</h2>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {items.map(({ icon: Icon, title, body }) => (
-            <div key={title} className="cz-panel flex flex-col gap-3 p-5">
+            <div key={title} className="cz-glass flex flex-col gap-3 p-6">
               <Icon className="h-5 w-5 text-cz-ember" aria-hidden />
               <h3 className="font-display text-[15px] font-semibold">{title}</h3>
               <p className="text-sm text-cz-secondary">{body}</p>
@@ -82,31 +80,37 @@ export function WhatYouGet() {
 export function WhyTrust() {
   const rows = [
     "Claims cite evidence a tool actually returned — never model memory.",
-    "An independent Auditor checks every claim and every report sentence; rejected work is re-planned.",
+    "An independent Auditor checks every claim and every report sentence.",
     "The legal decision is a fixed decision table in code, not an AI opinion.",
-    'If versions cannot be resolved, ClockZero says "absence not proven" instead of guessing.',
+    'Incomplete data says "absence not proven" instead of guessing.',
     "A human approves every draft; the event log is hash-chained.",
   ];
   return (
-    <section className="cz-section border-t border-[#141A25]">
-      <div className="cz-container space-y-6">
-        <h2 className="font-display text-3xl font-semibold tracking-tight">
-          Why you can trust it
-        </h2>
-        <ul className="space-y-3">
-          {rows.map((line) => (
-            <li
+    <section className="cz-section border-t border-cz-border">
+      <div className="cz-container space-y-7">
+        <div className="space-y-3">
+          <span className="cz-eyebrow">Why you can trust it</span>
+          <h2 className="cz-h2">Proof over confidence.</h2>
+        </div>
+        <div className="cz-glass px-6 py-2">
+          {rows.map((line, i) => (
+            <div
               key={line}
-              className="flex gap-3 text-sm leading-relaxed text-cz-secondary"
+              className={`flex items-center gap-3.5 py-3.5 text-[15px] text-cz-body ${
+                i < rows.length - 1 ? "border-b border-white/5" : ""
+              }`}
             >
-              <Check
-                className="mt-0.5 h-4 w-4 shrink-0 text-cz-verified"
-                aria-hidden
-              />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] border border-cz-verified/30 bg-cz-verified/10">
+                <Check
+                  className="h-4 w-4 text-cz-verified"
+                  strokeWidth={2.25}
+                  aria-hidden
+                />
+              </span>
               {line}
-            </li>
+            </div>
           ))}
-        </ul>
+        </div>
       </div>
     </section>
   );
