@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { AgentOrb } from "@/components/agents/AgentOrb";
 import { CountUp } from "@/components/motion/CountUp";
-import { fleetUnitsForReleases } from "@/lib/shared/fleet-display";
+import { fleetEuSummary } from "@/lib/shared/fleet-display";
 import { hasReportableRelease } from "@/lib/shared/investigation-view";
 import {
   releaseShortLabel,
@@ -68,10 +68,27 @@ export function ReportsWorkspace(props: Props) {
   const activeReport =
     tab === "csaf" ? null : (reportByKind.get(tab) ?? null);
 
+  const grouped = useMemo(
+    () => groupSentences(activeReport, data?.claims ?? []),
+    [activeReport, data?.claims],
+  );
+
+  const defaultSentenceId = useMemo(() => {
+    if (!activeReport) return null;
+    const first =
+      grouped.finding[0] ??
+      grouped.exploitation[0] ??
+      grouped.impact[0] ??
+      activeReport.sentences[0];
+    return first?.id ?? null;
+  }, [activeReport, grouped]);
+
+  const effectiveSentence = selectedSentence ?? defaultSentenceId;
+
   const selected = useMemo(() => {
-    if (!selectedSentence || !activeReport) return null;
-    return activeReport.sentences.find((s) => s.id === selectedSentence) ?? null;
-  }, [selectedSentence, activeReport]);
+    if (!effectiveSentence || !activeReport) return null;
+    return activeReport.sentences.find((s) => s.id === effectiveSentence) ?? null;
+  }, [effectiveSentence, activeReport]);
 
   const proofClaims = useMemo(() => {
     if (!selected || !data) return [] as ClaimView[];
@@ -89,6 +106,13 @@ export function ReportsWorkspace(props: Props) {
     return data.evidence.filter((e) => ids.has(e.id));
   }, [data, proofClaims]);
 
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!data?.run.clocks) return;
+    const id = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(id);
+  }, [data?.run.clocks]);
+
   if (!data) {
     return (
       <p className="cz-room p-10 text-cz-secondary">Loading reports…</p>
@@ -99,7 +123,7 @@ export function ReportsWorkspace(props: Props) {
     .filter((d) => d.decision === "REPORTABLE_CANDIDATE")
     .map((d) => d.releaseId);
   const primaryRelease = reportableReleases[0];
-  const fleetTotal = fleetUnitsForReleases(data.evidence, reportableReleases);
+  const fleet = fleetEuSummary(data.evidence, reportableReleases);
   const clocks = data.run.clocks;
 
   const approve = async () => {
@@ -124,7 +148,9 @@ export function ReportsWorkspace(props: Props) {
     setApproveMsg(res.ok ? "Approved" : "Approve failed");
   };
 
-  const grouped = groupSentences(activeReport, data.claims);
+  const countdown = clocks
+    ? mainCountdown(clocks.deadlines.earlyWarningDue)
+    : "—";
 
   return (
     <div className="cz-room min-h-screen">
@@ -160,13 +186,23 @@ export function ReportsWorkspace(props: Props) {
           <Kpi
             eyebrow="Units in the EU"
             value={
-              fleetTotal > 0 ? (
-                <CountUp value={fleetTotal} decimals={0} />
+              fleet.hasData ? (
+                <CountUp value={fleet.total} decimals={0} />
+              ) : data.repo ? (
+                "No fleet data"
               ) : (
                 "—"
               )
             }
-            sub="SIMULATED fleet evidence"
+            sub={
+              fleet.hasData && fleet.countries.length > 0
+                ? `${fleet.countries.join(", ")} · SIMULATED fleet evidence`
+                : fleet.hasData
+                  ? "SIMULATED fleet evidence"
+                  : data.repo
+                    ? "No fleet data in repo portfolio"
+                    : "SIMULATED fleet evidence"
+            }
           />
           <Kpi
             eyebrow="Exploitation"
@@ -174,24 +210,7 @@ export function ReportsWorkspace(props: Props) {
             valueClass="text-[#FFB08F]"
             sub="KEV · SIMULATED where labelled"
           />
-          <Kpi
-            eyebrow="Early warning due"
-            value={
-              clocks
-                ? new Date(clocks.deadlines.earlyWarningDue)
-                    .toISOString()
-                    .slice(11, 19)
-                : "—"
-            }
-            sub={
-              clocks
-                ? new Date(clocks.deadlines.earlyWarningDue)
-                    .toISOString()
-                    .slice(0, 10)
-                : "Clock not started"
-            }
-            glow
-          />
+          <EarlyWarningKpi clocks={clocks} countdown={countdown} />
         </section>
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
@@ -259,7 +278,7 @@ export function ReportsWorkspace(props: Props) {
                         key={s.id}
                         type="button"
                         className={`sent flex w-full gap-3.5 rounded-xl border border-transparent p-3 text-left hover:bg-white/[0.03] ${
-                          selectedSentence === s.id
+                          effectiveSentence === s.id
                             ? "border-[rgba(122,162,255,.4)] bg-[rgba(122,162,255,.07)]"
                             : ""
                         }`}
@@ -378,6 +397,39 @@ export function ReportsWorkspace(props: Props) {
         </div>
       </main>
     </div>
+  );
+}
+
+function mainCountdown(iso: string) {
+  const ms = new Date(iso).getTime() - Date.now();
+  if (ms <= 0) return "00:00:00";
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+function EarlyWarningKpi({
+  clocks,
+  countdown,
+}: {
+  clocks: ApiEventsPayload["run"]["clocks"];
+  countdown: string;
+}) {
+  const due = clocks?.deadlines.earlyWarningDue;
+  return (
+    <Kpi
+      eyebrow="Early warning due"
+      value={due ? countdown : "—"}
+      sub={
+        due
+          ? new Date(due).toLocaleDateString(undefined, {
+              dateStyle: "medium",
+            })
+          : "Clock not started"
+      }
+      glow
+    />
   );
 }
 
