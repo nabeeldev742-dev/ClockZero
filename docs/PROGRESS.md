@@ -227,3 +227,14 @@ Fixes found by these checks (each general, each with a test):
   removal in shadowJar. `--assert` flagged only "no Auditor rejection" (agents made none) — accepted deliberately.
 - `data/replays/no-false-alarm.json` ← run 00ae178a (88 events, $0.14): ASSERT PASS, includes a real Auditor rejection.
 - Old recordings backed up outside the repo. Gateway remaining: $16.20.
+
+### Production (Vercel) — 29 Nov
+- Live at https://clock-zero.vercel.app. Health: db ok, liveMode on. All pages and both drills load (<1 s).
+- Free repo scan works in production (e.g. log4shell-vulnerable-app → CVE-2021-44228/45046, CVE-2025-24813).
+- Live repo run in production (ActiveMQ-RCE, run 9a0ea683): Coordinator, Intel, Auditor, Reporting all ran on
+  Vercel; status awaiting_approval in 57 s. Investigator got empty model answers twice (repo is an exploit tool;
+  the model declines to analyse payload code) → step skipped safely → NEEDS_HUMAN_DECISION. Repo removed from
+  the suggested list. 24 h result cache confirmed (repeat of a same-day repo+CVE returned the stored run).
+- Security incident (fixed): a mis-pasted multi-line GITHUB_TOKEN made fetch throw with the header text, and a
+  just-added error detail returned it to clients for ~2 min. Fixed in 9363bea (fixed error texts; malformed token
+  ignored). Token revoked and replaced by the owner.
