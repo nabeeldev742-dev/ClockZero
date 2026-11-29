@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   Bell,
   Check,
+  ClipboardList,
   FileJson,
   FileText,
   Megaphone,
@@ -23,10 +24,16 @@ import {
 } from "@/lib/shared/room-view";
 import { filterReplayPayload } from "@/lib/shared/replay-filter";
 import type { ReplayRecording } from "@/lib/shared/replay-types";
+import { EnisaFormTab } from "@/components/runs/EnisaFormTab";
 import { reportToMarkdown } from "@/lib/shared/report-text";
 import type { ApiEventsPayload, ClaimView, ReportView } from "@/lib/shared/ui-types";
 
-type Tab = "early_warning" | "notification" | "user_advisory" | "csaf";
+type Tab =
+  | "early_warning"
+  | "notification"
+  | "user_advisory"
+  | "enisa_form"
+  | "csaf";
 
 const TAB_META: Record<
   Tab,
@@ -35,6 +42,7 @@ const TAB_META: Record<
   early_warning: { label: "Early warning", Icon: FileText },
   notification: { label: "Notification", Icon: Bell },
   user_advisory: { label: "User advisory", Icon: Megaphone },
+  enisa_form: { label: "ENISA form", Icon: ClipboardList },
   csaf: { label: "CSAF VEX", Icon: FileJson },
 };
 
@@ -87,7 +95,9 @@ export function ReportsWorkspace(props: Props) {
   }, [data?.reports]);
 
   const activeReport =
-    tab === "csaf" ? null : (reportByKind.get(tab) ?? null);
+    tab === "csaf" || tab === "enisa_form"
+      ? null
+      : (reportByKind.get(tab) ?? null);
 
   const grouped = useMemo(
     () => groupSentences(activeReport, data?.claims ?? []),
@@ -311,11 +321,13 @@ export function ReportsWorkspace(props: Props) {
                 );
               })}
             </div>
-            <p className="border-b border-[#1A2130] px-4 pb-3 text-xs leading-relaxed text-cz-muted">
-              Submit through ENISA&apos;s single reporting platform to your national
-              CSIRT. ClockZero prepares the content; a human submits.
-            </p>
-            {activeReport && tab !== "csaf" && (
+            {tab !== "enisa_form" && tab !== "csaf" && (
+              <p className="border-b border-[#1A2130] px-4 pb-3 text-xs leading-relaxed text-cz-muted">
+                Submit through ENISA&apos;s single reporting platform to your national
+                CSIRT. ClockZero prepares the content; a human submits.
+              </p>
+            )}
+            {activeReport && tab !== "csaf" && tab !== "enisa_form" && (
               <ReportTextActions
                 tab={tab}
                 markdown={reportToMarkdown(
@@ -340,7 +352,9 @@ export function ReportsWorkspace(props: Props) {
               DRAFT
             </p>
 
-            {tab === "csaf" ? (
+            {tab === "enisa_form" ? (
+              <EnisaFormTab data={data} reportable={reportable} />
+            ) : tab === "csaf" ? (
               <div className="p-5">
                 <CsafTab
                   liveRunId={props.variant === "live" ? props.runId : undefined}
@@ -388,7 +402,11 @@ export function ReportsWorkspace(props: Props) {
           <aside className="flex flex-col gap-5">
             <section className="cz-glass flex flex-col p-6">
               <span className="cz-eyebrow mb-3.5">Proof for the selected sentence</span>
-              {selected ? (
+              {tab === "enisa_form" || tab === "csaf" ? (
+                <p className="text-sm text-cz-secondary">
+                  Open a draft tab to inspect sentence-level evidence.
+                </p>
+              ) : selected ? (
                 <>
                   <div className="rounded-xl border border-[rgba(122,162,255,.45)] bg-[rgba(10,14,22,.7)] p-3.5">
                     <span className="text-xs text-cz-muted">Sentence</span>
