@@ -1,4 +1,3 @@
-import { verifyChain } from "@/lib/domain/hashchain";
 import { getGatewaySpendUsd, MODELS } from "@/lib/infra/llm";
 import { createDrizzleRunRepository } from "@/lib/infra/db/repositories";
 import { hashClientIp, incrementLiveRun, liveRunAllowed } from "@/lib/infra/ratelimit";
@@ -8,6 +7,7 @@ import { compute as computeClocks } from "@/lib/domain/clock";
 
 import { assertScenario } from "./assert-scenario";
 import { csafFromSnapshot } from "./csaf-export";
+import { evidencePackFromSnapshot } from "./evidence-pack-export";
 import { createInvestigationRun } from "./create-run";
 import { createRepoInvestigationRun, mapGithubError } from "./create-repo-run";
 import { scanRepo } from "./repo-scan";
@@ -180,12 +180,7 @@ export async function apiExport(runId: string, type: "csaf" | "evidence-pack") {
     return { json: doc, status: 200 as const };
   }
   return {
-    json: {
-      runId,
-      evidence: snap.evidence,
-      claims: snap.claims,
-      chain: verifyChain(snap.events),
-    },
+    json: evidencePackFromSnapshot(snap),
     status: 200 as const,
   };
 }

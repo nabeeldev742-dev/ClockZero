@@ -42,6 +42,9 @@ function rowToRun(row: typeof runs.$inferSelect): RunRow {
     lockUntil: row.lockUntil ? new Date(row.lockUntil).toISOString() : null,
     investigatorDone: {},
     config: (row.config as ScenarioConfig | null) ?? null,
+    createdAt: row.createdAt
+      ? new Date(row.createdAt).toISOString()
+      : null,
   };
 }
 
@@ -169,6 +172,10 @@ export function createDrizzleRunRepository(): RunRepository {
           sentences: r.sentences as RunSnapshot["reports"][0]["sentences"],
           bodyMd: r.bodyMd,
           status: r.status as "draft" | "approved",
+          approvedBy: r.approvedBy ?? null,
+          approvedAt: r.approvedAt
+            ? new Date(r.approvedAt).toISOString()
+            : null,
         })),
       };
       return snapshot;

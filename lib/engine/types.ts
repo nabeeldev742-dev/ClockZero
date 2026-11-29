@@ -64,6 +64,8 @@ export type ReportRow = {
   sentences: ReportDraft["sentences"];
   bodyMd: string;
   status: "draft" | "approved";
+  approvedBy?: string | null;
+  approvedAt?: string | null;
 };
 
 export type RunRow = {
@@ -83,6 +85,7 @@ export type RunRow = {
   spendUsd: number;
   lockUntil: string | null;
   investigatorDone: Record<string, boolean>;
+  createdAt?: string | null;
 };
 
 export type RunSnapshot = {

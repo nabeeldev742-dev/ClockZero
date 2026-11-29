@@ -11,6 +11,7 @@ import { config } from "dotenv";
 import { verifyChain } from "../lib/domain/hashchain";
 import { compute as computeClocks } from "../lib/domain/clock";
 import { csafFromSnapshot } from "../lib/engine/csaf-export";
+import { evidencePackFromSnapshot } from "../lib/engine/evidence-pack-export";
 import { latestReports } from "../lib/engine/reports";
 import type { RunSnapshot } from "../lib/engine/types";
 import {
@@ -120,12 +121,7 @@ async function main() {
     snapshot: buildSnapshot(snap),
     exports: {
       csaf: csafFromSnapshot(snap),
-      evidencePack: {
-        runId,
-        evidence: snap.evidence,
-        claims: snap.claims,
-        chain: verifyChain(snap.events),
-      },
+      evidencePack: evidencePackFromSnapshot(snap),
     },
   };
 
