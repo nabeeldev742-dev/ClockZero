@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { ReplayRecording } from "@/lib/shared/replay-types";
+import { InvestigationPageSkeleton } from "@/components/ui/Skeleton";
 
 import { ReplayPlayer } from "./ReplayPlayer";
 
@@ -29,7 +30,7 @@ export function ReplayClient({ scenario }: { scenario: string }) {
       </p>
     );
   }
-  if (!recording) return <p className="p-8 text-sm">Loading replay…</p>;
+  if (!recording) return <InvestigationPageSkeleton />;
   return (
     <ReplayPlayer
       key={recording.sourceRunId}

@@ -60,37 +60,44 @@ export function EvidenceDrawer({
   if (!open) return null;
 
   return (
-    <aside
-      ref={panelRef}
-      className="cz-glass fixed inset-y-0 right-0 z-40 w-full max-w-md border-l border-white/15 p-5 shadow-2xl"
-      aria-label="Evidence drawer"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-slate-100">Evidence</h2>
-        <button
-          type="button"
-          className="rounded px-2 py-1 text-sm text-slate-300 focus-visible:ring-2 focus-visible:ring-sky-400"
-          onClick={onClose}
-        >
-          Close
-        </button>
-      </div>
-      {releaseFilter && (
-        <p className="mt-1 break-all text-sm text-slate-400">
-          Filtered: {releaseFilter}
-        </p>
-      )}
-      <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto overflow-x-hidden">
-        {list.map((ev) => (
-          <EvidenceItem
-            key={ev.id}
-            ev={ev}
-            focused={ev.id === focusId}
-            highlightLines={ev.id === focusId ? highlightLines : null}
-          />
-        ))}
-      </ul>
-    </aside>
+    <>
+      <div
+        className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[2px]"
+        aria-hidden
+        onClick={onClose}
+      />
+      <aside
+        ref={panelRef}
+        className="cz-drawer fixed inset-y-0 right-0 z-40 w-full max-w-md p-5"
+        aria-label="Evidence drawer"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-slate-100">Evidence</h2>
+          <button
+            type="button"
+            className="rounded px-2 py-1 text-sm text-slate-300 focus-visible:ring-2 focus-visible:ring-sky-400"
+            onClick={onClose}
+          >
+            Close
+          </button>
+        </div>
+        {releaseFilter && (
+          <p className="mt-1 break-all text-sm text-slate-400">
+            Filtered: {releaseFilter}
+          </p>
+        )}
+        <ul className="mt-4 max-h-[calc(100vh-6rem)] space-y-4 overflow-y-auto overflow-x-hidden">
+          {list.map((ev) => (
+            <EvidenceItem
+              key={ev.id}
+              ev={ev}
+              focused={ev.id === focusId}
+              highlightLines={ev.id === focusId ? highlightLines : null}
+            />
+          ))}
+        </ul>
+      </aside>
+    </>
   );
 }
 
@@ -110,7 +117,9 @@ function EvidenceItem({
   return (
     <li
       className={`rounded border p-3 text-sm ${
-        focused ? "border-sky-400/60 bg-sky-500/10" : "border-white/12 bg-white/[0.03]"
+        focused
+          ? "border-sky-400/60 bg-sky-500/10"
+          : "border-white/12 bg-white/[0.03]"
       }`}
     >
       <p className="font-mono text-xs font-semibold text-slate-200">{ev.id}</p>
@@ -150,7 +159,8 @@ function EvidenceSource({
   permalink?: string;
 }) {
   const name = String(source.name ?? "source");
-  const url = permalink ?? (typeof source.url === "string" ? source.url : undefined);
+  const url =
+    permalink ?? (typeof source.url === "string" ? source.url : undefined);
   const retrieved = String(source.retrievedAt ?? "");
   return (
     <p className="mt-1 break-words text-xs text-slate-400">

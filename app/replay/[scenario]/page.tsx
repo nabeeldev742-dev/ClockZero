@@ -1,4 +1,10 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "ClockZero — Recorded drill",
+  description: "Watch a recorded multi-agent investigation with cited evidence.",
+};
 
 import { ReplayClient } from "@/components/runs/ReplayClient";
 import { isReplayScenario } from "@/lib/shared/replay-types";

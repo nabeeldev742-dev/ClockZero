@@ -35,7 +35,7 @@ const MAIN: Record<
   verifier: {
     x: 620,
     y: 230,
-    labelY: 292,
+    labelY: 282,
     flowPath: "M440 230 H 590",
   },
   reporting: {
@@ -143,7 +143,7 @@ export function AgentFlowRoomSvg({
             className="flow-dash"
           />
           <circle r="5" fill="#C7D6FF">
-            <animateMotion dur="1.8s" repeatCount="indefinite">
+            <animateMotion dur="0.6s" repeatCount="indefinite">
               <mpath href="#room-flow" />
             </animateMotion>
           </circle>

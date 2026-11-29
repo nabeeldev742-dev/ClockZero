@@ -1,3 +1,5 @@
+import { ArrowRight, CircleDot } from "lucide-react";
+
 import type { KeyMomentView } from "@/lib/shared/room-view";
 
 type Props = {
@@ -14,15 +16,16 @@ export function KeyMoments({
   onExpandLog,
 }: Props) {
   return (
-    <section aria-label="Key moments" className="cz-panel-room flex flex-col gap-3 p-5">
+    <section aria-label="What happened" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-semibold">Key moments</h2>
+        <h2 className="cz-h3">What happened</h2>
         <button
           type="button"
-          className="cz-link text-sm"
+          className="cz-link inline-flex items-center gap-1 text-sm"
           onClick={onExpandLog}
         >
-          All {totalEvents} events →
+          All {totalEvents} events
+          <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden />
         </button>
       </div>
       {moments.length === 0 && (
@@ -50,7 +53,7 @@ export function KeyMoments({
                 className="cz-link text-left text-sm"
                 onClick={() => onOpenEvidence(m.evidenceIds)}
               >
-                {m.evidenceLinkLabel ?? "See evidence →"}
+                {m.evidenceLinkLabel ?? "See evidence"}
               </button>
             )}
           </div>
@@ -87,7 +90,7 @@ function MomentIcon({ tone }: { tone: KeyMomentView["tone"] }) {
       className={`flex h-9 w-9 flex-none items-center justify-center rounded-[10px] border ${box}`}
       aria-hidden
     >
-      <span className="text-lg">●</span>
+      <CircleDot className="h-4 w-4" strokeWidth={1.75} />
     </span>
   );
 }

@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { runIsActive } from "@/lib/shared/investigation-view";
 import type { ApiEventsPayload } from "@/lib/shared/ui-types";
 
+import { InvestigationPageSkeleton } from "@/components/ui/Skeleton";
+
 import { InvestigationView } from "./InvestigationView";
 
 const POLL_MS = 1500;
@@ -102,7 +104,7 @@ export function InvestigationRoom({ runId }: { runId: string }) {
   }, [runId, retryToken, applyEvents]);
 
   if (!data) {
-    return <p className="p-8 text-sm">Loading investigation…</p>;
+    return <InvestigationPageSkeleton />;
   }
 
   return (
@@ -141,15 +143,16 @@ function StepErrorBanner({
   onRetry: () => void;
 }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-3 rounded border border-red-500 bg-red-50 p-3 text-sm dark:bg-red-950/30">
-      <span>Step failed: {message}</span>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="rounded border border-red-700 px-2 py-1 font-medium focus-visible:ring-2 focus-visible:ring-blue-600"
+    <div className="cz-container pt-4">
+      <div
+        className="cz-glass flex flex-wrap items-center justify-between gap-3 border-cz-danger/40 p-4 text-sm"
+        role="alert"
       >
-        Retry
-      </button>
+        <span>Step failed. {message}</span>
+        <button type="button" onClick={onRetry} className="cz-btn-primary cz-btn-sm">
+          Retry
+        </button>
+      </div>
     </div>
   );
 }
