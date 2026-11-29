@@ -51,7 +51,8 @@ async function main() {
   const expectIdx = process.argv.indexOf("--expect");
   const expectArg =
     expectIdx >= 0
-      ? (process.argv[expectIdx + 1] as "affected" | "not_affected" | "not_present")
+      ? (process.argv[expectIdx + 1] as
+          "affected" | "not_affected" | "not_present")
       : undefined;
 
   const scenario =
@@ -80,10 +81,13 @@ async function main() {
       repoUrl,
       cve: cveArg,
       mode: "live",
+      skipCache: true,
     });
     if ("error" in created) throw new Error(created.error.message);
     runId = created.runId;
-    console.log(`Run ${runId} (repo: ${repoUrl} ${cveArg})${created.cached ? " [cached]" : ""}\n`);
+    console.log(
+      `Run ${runId} (repo: ${repoUrl} ${cveArg})${created.cached ? " [cached]" : ""}\n`,
+    );
   } else {
     const run = await createInvestigationRun(repo, {
       orgId: "nordwerk",
@@ -201,11 +205,20 @@ async function main() {
         c.vex === "affected" &&
         c.status === "accepted",
     );
+    // Only a FINISHED run can pass (live run 29 Nov: an Intel failure left no claims and "not_present" passed).
+    const finished =
+      snap.run.status === "awaiting_approval" ||
+      snap.run.status === "completed";
     const ok =
-      (expectArg === "not_present" && !present) ||
-      (expectArg === "not_affected" && present && !affected) ||
-      (expectArg === "affected" && affected);
-    console.log(ok ? `EXPECT: PASS (${expectArg})` : `EXPECT FAIL (${expectArg})`);
+      finished &&
+      ((expectArg === "not_present" && !present) ||
+        (expectArg === "not_affected" && present && !affected) ||
+        (expectArg === "affected" && affected));
+    console.log(
+      ok
+        ? `EXPECT: PASS (${expectArg})`
+        : `EXPECT FAIL (${expectArg})${finished ? "" : ` — run not finished (status ${snap.run.status})`}`,
+    );
     process.exit(ok ? 0 : 1);
   }
 

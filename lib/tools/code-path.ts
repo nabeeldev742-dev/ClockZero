@@ -1,7 +1,8 @@
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 
-const RELEASE_ID_RE = /^[a-z0-9-]+@[0-9.]+$/;
+// Version must be digits separated by single dots: "@.." would otherwise resolve to data/code itself.
+const RELEASE_ID_RE = /^[a-z0-9-]+@\d+(\.\d+)*$/;
 
 export function parseReleaseId(
   releaseId: string,

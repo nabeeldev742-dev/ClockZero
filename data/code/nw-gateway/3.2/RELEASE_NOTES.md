@@ -1,0 +1,1 @@
+3.2: upgraded log4j to 2.17.1 (security).

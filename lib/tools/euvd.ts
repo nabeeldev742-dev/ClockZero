@@ -58,10 +58,19 @@ export async function euvdLookup(
     };
   }
 
+  // The response shape is unverified (EUVD blocked us during development). Only record evidence when the
+  // answer is explicit; otherwise report "unavailable" rather than invent "not exploited" ([R3]: never invent data).
   const first = res.data.items?.[0];
+  if (!first || typeof first.exploited !== "boolean") {
+    return {
+      ok: false,
+      error: "unavailable",
+      message: "EUVD response had no explicit exploited flag for this CVE",
+    };
+  }
   const data: EuvdLookup = {
-    euvdId: first?.euvdId ?? first?.id,
-    exploited: first?.exploited ?? false,
+    euvdId: first.euvdId ?? first.id,
+    exploited: first.exploited,
   };
 
   const evidenceId = deps.sink.add({

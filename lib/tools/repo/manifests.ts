@@ -3,11 +3,17 @@ import type { DirectDep, ExtractedFile, RepoEcosystem } from "./types";
 const RANGE_RE = /^[\^~><=*x\s]/;
 
 const GRADLE_TEST_CONFIGS =
-  /^(testImplementation|testRuntimeOnly|testCompileOnly|testAnnotationProcessor)\s+/;
+  // `testImplementation 'g:a:v'` and `testImplementation('g:a:v')` / `("g:a:v")` (common in real builds).
+  /^(testImplementation|testRuntimeOnly|testCompileOnly|testAnnotationProcessor)\s*[('"]/;
 
 export type ParseManifestsResult = {
   direct: DirectDep[];
   excludedDevOrTest: DirectDep[];
+  /**
+   * Spring Boot version per build file (Maven parent or Gradle plugin). Per file, not per repo: real repos can
+   * carry a Maven and a Gradle build on different Boot versions (spring-petclinic@d381fb6: pom 2.6.6, gradle 2.6.2).
+   */
+  springBootByFile: Record<string, string>;
 };
 
 function lineOf(content: string, index: number): number {
@@ -34,17 +40,19 @@ export function parseManifests(files: ExtractedFile[]): ParseManifestsResult {
   const deps: DirectDep[] = [];
   const excluded: DirectDep[] = [];
   const withLock = hasLockfile(files);
-  let springBootVersion: string | null = null;
+  const springBootByFile: Record<string, string> = {};
 
   for (const file of files) {
     const base = file.path.split("/").pop() ?? file.path;
     if (base === "pom.xml") {
       parsePom(file, deps, excluded, (v) => {
-        springBootVersion = v ?? springBootVersion;
+        if (v) springBootByFile[file.path] = v;
       });
     } else if (base === "build.gradle" || base === "build.gradle.kts") {
-      const pluginVer = parseGradle(file, deps, excluded);
-      if (pluginVer) springBootVersion = springBootVersion ?? pluginVer;
+      const dir = file.path.slice(0, file.path.length - base.length);
+      const props = files.find((f) => f.path === `${dir}gradle.properties`);
+      const pluginVer = parseGradle(file, deps, excluded, gradleVars(file.content, props?.content));
+      if (pluginVer) springBootByFile[file.path] = pluginVer;
     } else if (base === "package-lock.json") {
       parsePackageLock(file, deps, excluded);
     } else if (base === "package.json" && !withLock) {
@@ -56,10 +64,11 @@ export function parseManifests(files: ExtractedFile[]): ParseManifestsResult {
     }
   }
 
-  applySpringBootRule(deps, springBootVersion);
+  applySpringBootRule(deps, springBootByFile);
   return {
     direct: dedupeDirect(deps),
     excludedDevOrTest: dedupeDirect(excluded),
+    springBootByFile,
   };
 }
 
@@ -75,15 +84,16 @@ function dedupeDirect(deps: DirectDep[]): DirectDep[] {
   return out;
 }
 
-function applySpringBootRule(deps: DirectDep[], springVersion: string | null) {
-  if (!springVersion) return;
+function applySpringBootRule(deps: DirectDep[], bootByFile: Record<string, string>) {
   for (const d of deps) {
+    const bootVersion = bootByFile[d.file];
     if (
+      bootVersion &&
       d.ecosystem === "maven" &&
       d.name.startsWith("org.springframework.boot:") &&
       d.version === null
     ) {
-      d.version = springVersion;
+      d.version = bootVersion;
     }
   }
 }
@@ -139,10 +149,28 @@ function parsePom(
   }
 }
 
+/**
+ * Version variables a Gradle build defines: `ext.x = "v"`, `ext { x = 'v' }`, `def x = "v"`, `val x = "v"`, and
+ * `x=v` in the sibling gradle.properties. Free check 29 Nov: spring-petclinic's `${webjarsBootstrapVersion}` left
+ * gaps, so "not present" could not be proven.
+ */
+function gradleVars(build: string, properties?: string): Map<string, string> {
+  const vars = new Map<string, string>();
+  for (const line of (properties ?? "").split("\n")) {
+    const m = line.match(/^\s*([\w.-]+)\s*[=:]\s*([^\s#]+)\s*$/);
+    if (m) vars.set(m[1]!, m[2]!);
+  }
+  const re = /^\s*(?:ext\s*\{\s*)?(?:ext\.|def\s+|val\s+|set\(\s*["'])?([A-Za-z_][\w]*)["']?\s*[=,]\s*["']([^"'$]+)["']/gm;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(build))) vars.set(m[1]!, m[2]!.trim());
+  return vars;
+}
+
 function parseGradle(
   file: ExtractedFile,
   out: DirectDep[],
   excluded: DirectDep[],
+  vars: Map<string, string> = new Map(),
 ): string | null {
   const content = file.content;
   let springPlugin: string | null = null;
@@ -164,7 +192,9 @@ function parseGradle(
     /['"]([a-zA-Z0-9_.-]+):([a-zA-Z0-9_.-]+):([^'"]+)['"]/g;
   while ((m = coord3.exec(content))) {
     const name = `${m[1]}:${m[2]}`;
-    const ver = m[3]!.trim();
+    const raw = m[3]!.trim();
+    // `${name}` / `$name` → the variable's value when the build defines it.
+    const ver = raw.replace(/\$\{?([A-Za-z_][\w.]*)\}?/g, (whole, name: string) => vars.get(name) ?? whole);
     const line = lineOf(content, m.index);
     const bucket = targetAt(m.index);
     if (ver.includes("$")) {
@@ -201,23 +231,38 @@ function parsePackageLock(
   out: DirectDep[],
   excluded: DirectDep[],
 ) {
+  type V1Dep = { version?: string; dev?: boolean; dependencies?: Record<string, V1Dep> };
   try {
     const json = JSON.parse(file.content) as {
       packages?: Record<
         string,
         { version?: string; dev?: boolean; devOptional?: boolean }
       >;
+      dependencies?: Record<string, V1Dep>;
     };
-    for (const [pkgPath, info] of Object.entries(json.packages ?? {})) {
-      if (!pkgPath || pkgPath === "") continue;
-      if (!info.version) continue;
-      const name = pkgPath.startsWith("node_modules/")
-        ? pkgPath.replace(/^node_modules\//, "")
-        : pkgPath;
-      const bucket =
-        info.dev === true || info.devOptional === true ? excluded : out;
-      add(bucket, "npm", name, info.version, file.path, 1);
+    if (json.packages) {
+      for (const [pkgPath, info] of Object.entries(json.packages)) {
+        if (!pkgPath || pkgPath === "") continue;
+        if (!info.version) continue;
+        // Nested copies (node_modules/a/node_modules/b) are real installed versions too: name = last segment.
+        const name = pkgPath.slice(pkgPath.lastIndexOf("node_modules/") + "node_modules/".length);
+        const bucket =
+          info.dev === true || info.devOptional === true ? excluded : out;
+        add(bucket, "npm", name, info.version, file.path, findLine(file.content, `"${pkgPath}"`));
+      }
+      return;
     }
+    // lockfileVersion 1 (npm 5/6, common in older apps): nested `dependencies` maps.
+    // Free intake check 29 Nov: a v1 lockfile yielded nothing, so systeminformation had no file:line evidence.
+    const walk = (deps: Record<string, V1Dep>) => {
+      for (const [name, info] of Object.entries(deps)) {
+        if (info.version && !info.version.includes(":")) {
+          add(info.dev ? excluded : out, "npm", name, info.version, file.path, findLine(file.content, `"${name}": {`));
+        }
+        if (info.dependencies) walk(info.dependencies);
+      }
+    };
+    walk(json.dependencies ?? {});
   } catch {
     /* ignore */
   }

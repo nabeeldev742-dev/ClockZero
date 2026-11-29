@@ -39,6 +39,22 @@ npm run typecheck && npm run lint && npm test
 ## Cost
 - $0 (no live model calls in this phase).
 
+## Validation by Claude Code (28 Nov 2026)
+Read in full: `tool-loop.ts`, `ai-tools.ts`, `llm-structured.ts`, intel / investigator / verifier agents,
+investigator / intel / auditor prompts, `inputs.ts`. Real agents confirmed: model-chosen tools via `generateText`
+tool loop, every call traced as `tool.called` / `tool.result`, no forced `toolChoice`, `maxOutputTokens` set.
+- Fixed (would burn budget): the final structured call only saw the loop's closing text, not the evidence ids the
+  tools returned, so claims would cite non-existent ids → G1 rejections → re-plan loops. `runToolLoop` now returns
+  an evidence `ledger` (from `step.toolResults`) and all three tool agents append it to the final prompt.
+- Fixed (fabricated citation): investigator step-limit fallback cited a hard-coded `EV-0001`. Removed; the
+  structured call already returns `under_investigation` on thin evidence.
+- Added a 45 s `abortSignal` to tool loops (Vercel 60 s limit).
+- Investigator prompt: generic investigation method (follow data across helper files; check build/config for
+  mitigations; only `code.read` is citable). Fixed "CSAP" typo.
+- Phase 3B notes added to CURSOR_PLAN 17b (shared sink, Auditor input contents, rejection reason on re-investigation).
+- Re-verified: typecheck ✅ · lint ✅ · tests ✅ 102/102.
+- Open: 46 files (Phases 0–1 + validation fixes) still uncommitted.
+
 ## Notes
 - Intel / verifier / investigator: two-phase pattern (tool loop narrates, `callStructured` emits schema).
 - OSV `matchesAlertCve` rule for `COMPONENT_PRESENT` is in intel prompt + structured user message (17b).

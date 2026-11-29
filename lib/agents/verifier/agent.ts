@@ -9,7 +9,7 @@ import {
 import { structuredAgentCall } from "../structured-call";
 import type { VerifierInput } from "../inputs";
 import { mergeUsage, type Agent, AgentContext, AgentResult } from "../types";
-import { runToolLoop } from "../tool-loop";
+import { formatEvidenceLedger, runToolLoop } from "../tool-loop";
 import { loadAgentPrompt } from "../load-prompt";
 
 function buildLoopPrompt(input: VerifierInput): string {
@@ -70,7 +70,7 @@ export const verifierAgent: Agent<VerifierInput, VerifierOutput> = {
       ctx,
       "verifier",
       "fast",
-      buildFinalPrompt(ctx.input, loop.text),
+      `${buildFinalPrompt(ctx.input, loop.text)}\n\n${formatEvidenceLedger(loop.ledger)}`,
       VerifierOutputBaseSchema,
       VerifierOutputSchema,
     );

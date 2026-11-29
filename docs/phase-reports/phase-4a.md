@@ -50,6 +50,17 @@ Scope: landing, shared investigation components, run room, reports workspace, ab
 - End-to-end manual pass on a completed run id once engine validation finishes (timeline, matrix drawer, reports hover map).
 - Vercel `LIVE_MODE` caps still outstanding (item 11).
 
+## Validation by Claude Code (28 Nov 2026)
+- Scope respected: of the protected paths, only `lib/engine/api.ts` changed (additive read-only fields). ✅
+- No `dangerouslySetInnerHTML` / `innerHTML` / `eval`; components and pages import no engine/infra/tools/agents. ✅
+- typecheck ✅ · lint ✅ · tests ✅ 107/107 · `npm run build` ✅ (all routes compile).
+- Run driver (`InvestigationRoom`) loops `POST /step` with busy back-off and stops on terminal status; the
+  engine lock makes several open tabs safe. ✅
+- Open (fix in 4b): build warns "dynamic filesystem access causes tracing of the whole project" from
+  `lib/tools/code-path.ts` (deploy size); the step-failed banner shows the first `step.failed` in history even
+  after later success; the drive loop has no try/catch around `res.json()` (a 500 would end it silently).
+- Not yet verified visually in a browser: do it on the first good recorded run in 4b.
+
 ## Cost
 
 - Zero LLM calls in this phase.

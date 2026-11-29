@@ -20,18 +20,20 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  // Everything the agents and engine read from disk at runtime must ship with the API functions.
+  // data/code is REQUIRED: the Investigator's code tools read it (excluding it breaks live runs on Vercel only).
   outputFileTracingIncludes: {
     "/api/**/*": [
       "./data/portfolio.json",
       "./data/fleet.json",
       "./data/sbom/**/*",
+      "./data/code/**/*",
+      "./data/advisories/**/*",
+      "./data/incidents/**/*",
       "./data/snapshots/**/*",
       "./data/replays/**/*",
-      "./lib/agents/**/prompt.md",
+      "./lib/agents/**/*.md",
     ],
-  },
-  outputFileTracingExcludes: {
-    "*": ["./data/code/**"],
   },
 };
 

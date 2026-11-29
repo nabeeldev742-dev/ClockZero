@@ -216,6 +216,64 @@ export async function resolveTree(
   return mapDepsDevResponse(data, dep);
 }
 
+const RequirementsSchema = z.object({
+  maven: z
+    .object({
+      dependencyManagement: z
+        .array(z.object({ resolvedName: z.string().default(""), resolvedVersion: z.string().default("") }))
+        .default([]),
+    })
+    .optional(),
+});
+
+/**
+ * Versions a Maven BOM manages (e.g. `org.springframework.boot:spring-boot-dependencies` 2.6.6 → spring-beans 5.3.18),
+ * via deps.dev `:requirements`. Real Maven/Gradle builds force managed libraries to these versions, so the
+ * per-package trees from `:dependencies` must be aligned to them (live run 29 Nov: without this, spring-data-jpa's
+ * own spring-beans 5.3.17 was reported although the build uses 5.3.18 — a false positive).
+ * Returns an empty map on failure (with a warning): resolution then falls back to the unaligned trees.
+ */
+export async function fetchManagedVersions(
+  bomName: string,
+  version: string,
+  deps: { fetch?: DepsDevFetch; cache?: IntelCacheStore },
+  warnings: string[],
+): Promise<Map<string, string>> {
+  const key = `depsdev:requirements:MAVEN:${bomName}@${version}`;
+  const toMap = (raw: unknown): Map<string, string> | null => {
+    const parsed = RequirementsSchema.safeParse(raw);
+    if (!parsed.success) return null;
+    const out = new Map<string, string>();
+    for (const d of parsed.data.maven?.dependencyManagement ?? []) {
+      if (d.resolvedName && d.resolvedVersion) out.set(d.resolvedName, d.resolvedVersion);
+    }
+    return out;
+  };
+  if (deps.cache) {
+    const hit = toMap(await deps.cache.get<unknown>(key));
+    if (hit && hit.size > 0) return hit;
+  }
+  const url = `https://api.deps.dev/v3/systems/MAVEN/packages/${encodeURIComponent(bomName)}/versions/${encodeURIComponent(version)}:requirements`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  try {
+    const res = await (deps.fetch ?? fetch)(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const raw: unknown = await res.json();
+    const map = toMap(raw);
+    if (!map) throw new Error("invalid response");
+    await deps.cache?.set(key, raw);
+    return map;
+  } catch (err) {
+    warnings.push(
+      `deps.dev managed versions unavailable for ${bomName}@${version} (${err instanceof Error ? err.message : "error"}); versions not BOM-aligned`,
+    );
+    return new Map();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function resolveForest(
   direct: DirectDep[],
   deps: {

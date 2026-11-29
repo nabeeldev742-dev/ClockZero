@@ -9,7 +9,7 @@ import {
 import { structuredAgentCall } from "../structured-call";
 import type { InvestigatorInput } from "../inputs";
 import { mergeUsage, type Agent, AgentContext, AgentResult } from "../types";
-import { runToolLoop } from "../tool-loop";
+import { formatEvidenceLedger, runToolLoop } from "../tool-loop";
 import { loadAgentPrompt } from "../load-prompt";
 
 function buildLoopPrompt(input: InvestigatorInput): string {
@@ -32,94 +32,74 @@ Investigation notes:
 
 Output one EXPOSURE claim: vex, justification (when not affected), evidenceIds (include code quotes), counterEvidenceIds (e.g. supplier note), openQuestions, confidence.
 
-If evidence is insufficient, use vex \`under_investigation\`.`;
+An "affected" verdict needs BOTH proofs in evidenceIds: the vulnerable version is present (cite the accepted SBOM/OSV evidence below) AND the vulnerable code path (cite your code quotes).
+
+If evidence is insufficient, use vex \`under_investigation\`.${citableBlock(input)}`;
 }
 
-const UNDER_INVESTIGATION_FALLBACK: InvestigatorOutput = {
-  claim: {
-    type: "EXPOSURE",
-    releaseId: "placeholder",
-    cve: "CVE-0000-0000",
-    statement:
-      "Investigation hit step limit before a confident exposure verdict.",
-    vex: "under_investigation",
-    evidenceIds: ["EV-UNKNOWN"],
-    counterEvidenceIds: [],
-    openQuestions: ["Complete code review for vulnerable execution path."],
-    confidence: "low",
+function citableBlock(input: InvestigatorInput): string {
+  const items = input.citableEvidence ?? [];
+  if (items.length === 0) return "";
+  return `\n\nAccepted evidence from earlier steps (already audited; you may cite these ids too):\n${items
+    .map((e) => `- ${e.id} ← ${e.label}`)
+    .join("\n")}`;
+}
+
+export const investigatorAgent: Agent<InvestigatorInput, InvestigatorOutput> = {
+  id: "investigator",
+  model: "reason",
+  allowedTools: toolsFor("investigator"),
+  async run(
+    ctx: AgentContext<InvestigatorInput>,
+  ): Promise<AgentResult<InvestigatorOutput>> {
+    ctx.emit({
+      kind: "agent.started",
+      agent: "investigator",
+      payload: {
+        cve: ctx.input.cve,
+        releaseId: ctx.input.releaseId,
+      },
+    });
+
+    const tools = buildAiToolSet(
+      ctx.tools,
+      investigatorAgent.allowedTools,
+      ctx.emit,
+      "investigator",
+      ctx.input.cve,
+    );
+
+    const loop = await runToolLoop({
+      agentId: "investigator",
+      model: ctx.models?.reason,
+      modelSlot: "reason",
+      tools,
+      system: loadAgentPrompt("investigator"),
+      prompt: buildLoopPrompt(ctx.input),
+      maxSteps: 8,
+      transport: ctx.toolLoopTransport,
+    });
+
+    // Always finish with the structured call: it is told to return `under_investigation` when the
+    // collected evidence is insufficient (e.g. step limit), and may only cite ledger ids.
+    const structured = await structuredAgentCall(
+      ctx,
+      "investigator",
+      "reason",
+      `${buildFinalPrompt(ctx.input, loop.text)}\n\n${formatEvidenceLedger(loop.ledger)}`,
+      InvestigatorOutputBaseSchema,
+      InvestigatorOutputSchema,
+    );
+    return {
+      output: {
+        ...structured.output,
+        claim: {
+          ...structured.output.claim,
+          releaseId: ctx.input.releaseId,
+          cve: ctx.input.cve,
+        },
+      },
+      usage: mergeUsage([loop.usage, structured.usage]),
+    };
   },
 };
-
-export const investigatorAgent: Agent<InvestigatorInput, InvestigatorOutput> =
-  {
-    id: "investigator",
-    model: "reason",
-    allowedTools: toolsFor("investigator"),
-    async run(
-      ctx: AgentContext<InvestigatorInput>,
-    ): Promise<AgentResult<InvestigatorOutput>> {
-      ctx.emit({
-        kind: "agent.started",
-        agent: "investigator",
-        payload: {
-          cve: ctx.input.cve,
-          releaseId: ctx.input.releaseId,
-        },
-      });
-
-      const tools = buildAiToolSet(
-        ctx.tools,
-        investigatorAgent.allowedTools,
-        ctx.emit,
-        "investigator",
-        ctx.input.cve,
-      );
-
-      const loop = await runToolLoop({
-        agentId: "investigator",
-        model: ctx.models?.reason,
-        modelSlot: "reason",
-        tools,
-        system: loadAgentPrompt("investigator"),
-        prompt: buildLoopPrompt(ctx.input),
-        maxSteps: 8,
-        transport: ctx.toolLoopTransport,
-      });
-
-      const hitLimit =
-        loop.steps.length >= 8 &&
-        !loop.text.toLowerCase().includes("exposure");
-
-      if (hitLimit && !ctx.structuredTransport) {
-        const fb: InvestigatorOutput = {
-          claim: {
-            ...UNDER_INVESTIGATION_FALLBACK.claim,
-            releaseId: ctx.input.releaseId,
-            cve: ctx.input.cve,
-            evidenceIds: ["EV-0001"],
-          },
-        };
-        return { output: fb, usage: loop.usage };
-      }
-
-      const structured = await structuredAgentCall(
-        ctx,
-        "investigator",
-        "reason",
-        buildFinalPrompt(ctx.input, loop.text),
-        InvestigatorOutputBaseSchema,
-        InvestigatorOutputSchema,
-      );
-      return {
-        output: {
-          ...structured.output,
-          claim: {
-            ...structured.output.claim,
-            releaseId: ctx.input.releaseId,
-            cve: ctx.input.cve,
-          },
-        },
-        usage: mergeUsage([loop.usage, structured.usage]),
-      };
-    },
-  };

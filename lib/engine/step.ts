@@ -47,7 +47,12 @@ import {
   sbomPurls,
   type ScenarioConfig,
 } from "./scenario";
-import { liveModeOn, overRunSpendCap, overSpendCap, runSpendCapUsd } from "./spend";
+import {
+  liveModeOn,
+  overRunSpendCap,
+  overSpendCap,
+  runSpendCapUsd,
+} from "./spend";
 import { releaseHasE1 } from "./vex-engine";
 import type {
   ClaimRow,
@@ -88,7 +93,8 @@ export function intelGaps(input: {
       : [input.vulnerablePackage];
   const purlsFor =
     input.resolveSbomPurls ??
-    ((releaseId: string) => sbomPurls({ kind: "demo", components: {} } as ScenarioConfig, releaseId));
+    ((releaseId: string) =>
+      sbomPurls({ kind: "demo", components: {} } as ScenarioConfig, releaseId));
   const live = [
     ...input.existing.filter(
       (c) => c.status !== "rejected" && c.status !== "superseded",
@@ -118,8 +124,10 @@ export function intelGaps(input: {
     }
   }
   for (const releaseId of input.releaseIds) {
-    const hit = purlsFor(releaseId).some((p) =>
-      matchedPurls.has(p) && prefixes.some((prefix) => p.startsWith(`${prefix}@`)),
+    const hit = purlsFor(releaseId).some(
+      (p) =>
+        matchedPurls.has(p) &&
+        prefixes.some((prefix) => p.startsWith(`${prefix}@`)),
     );
     if (hit && !has("COMPONENT_PRESENT", releaseId))
       gaps.push(`COMPONENT_PRESENT for ${releaseId}`);
@@ -271,7 +279,11 @@ export async function executeRunStep(
   }
 
   const scenario = getScenario(snap.run);
-  if (snap.run.mode === "live" && liveModeOn() && overRunSpendCap(snap.run.spendUsd)) {
+  if (
+    snap.run.mode === "live" &&
+    liveModeOn() &&
+    overRunSpendCap(snap.run.spendUsd)
+  ) {
     const paused = await repo.persistStep({
       runId,
       runPatch: { status: "paused_budget", triggers: [] },
@@ -672,6 +684,32 @@ export async function executeRunStep(
           releaseId,
           claimsAndEvidence: claimsBlock,
           supplierAdvisory: scenario.supplierAdvisory,
+          // E1 proof for this release (accepted COMPONENT_PRESENT evidence: SBOM + OSV). Live run 29 Nov on a real
+          // repo: log4j-core came transitively, so the Investigator's code quotes could not show the version and
+          // the Auditor (rightly) rejected "affected" four times until escalation.
+          // Label each id with the ACCEPTED claim that cites it (the audited finding), not a truncated raw
+          // excerpt: live run 29 Nov, a 160-char OSV excerpt showed an unrelated library and misled the agent.
+          citableEvidence: (() => {
+            const evById = new Map(allEvidence().map((e) => [e.id, e]));
+            const out = new Map<string, string>();
+            for (const c of allClaims()) {
+              if (
+                c.type !== "COMPONENT_PRESENT" ||
+                c.releaseId !== releaseId ||
+                c.status !== "accepted"
+              )
+                continue;
+              for (const id of c.evidenceIds) {
+                const e = evById.get(id);
+                if (e && !out.has(id))
+                  out.set(
+                    id,
+                    `${e.kind} supporting ${c.id}: ${c.statement.slice(0, 300)}`,
+                  );
+              }
+            }
+            return [...out].map(([id, label]) => ({ id, label }));
+          })(),
         },
       });
       spendUsd += result.usage.usd;
@@ -815,7 +853,8 @@ export async function executeRunStep(
             .map((d) => `${d.releaseId}=${d.decision}`)
             .join("\n"),
           clocksBlock: clocks ? JSON.stringify(clocks) : "n/a",
-          fleetBlock: fleetLines(scenario, reportable) || "No reportable releases.",
+          fleetBlock:
+            fleetLines(scenario, reportable) || "No reportable releases.",
         },
       });
       spendUsd += result.usage.usd;
@@ -972,18 +1011,22 @@ export async function executeRunStep(
     emit,
   );
 
-  recomputeDecisions(
-    scenario,
-    [...snap.claims, ...newClaims],
-    snap.decisions,
-    newDecisions,
-    replanCounts,
-    emit,
-    awarenessAt,
-    (v) => {
-      awarenessAt = v;
-    },
-  );
+  // No decisions before Intel has queried OSV: with no evidence the table's default row reads "NOT_REPORTABLE",
+  // a false all-clear (live run 29 Nov: Intel failed and the run showed NOT_REPORTABLE). Undecided until evidence.
+  if (allEvidence().some((e) => e.kind === "OSV")) {
+    recomputeDecisions(
+      scenario,
+      [...snap.claims, ...newClaims],
+      snap.decisions,
+      newDecisions,
+      replanCounts,
+      emit,
+      awarenessAt,
+      (v) => {
+        awarenessAt = v;
+      },
+    );
+  }
 
   if (planStep && !stepFailed && !keepStepPending) {
     plan = markStepDone(plan, planStep.id);

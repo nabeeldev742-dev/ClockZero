@@ -65,6 +65,7 @@ export function buildEngineVexClaims(input: {
       hasE1,
       hasE2: e2,
       earlierReleaseOfSameProductHasE1: earlierWithE1,
+      bomGaps: input.scenario.resolutionGaps?.[releaseId],
     });
 
     if (verdict === "investigate") continue;

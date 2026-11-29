@@ -1,0 +1,41 @@
+{
+  "orgId": "nordwerk",
+  "releases": [
+    {
+      "releaseId": "nw-gateway@3.1",
+      "unitType": "devices",
+      "byCountry": { "DE": 2140, "AT": 610, "NL": 480, "PL": 390, "CZ": 230 },
+      "total": 3850
+    },
+    {
+      "releaseId": "nw-gateway@3.2",
+      "unitType": "devices",
+      "byCountry": { "DE": 1820, "AT": 340, "NL": 260 },
+      "total": 2420
+    },
+    {
+      "releaseId": "nw-servicetool@1.4",
+      "unitType": "installations",
+      "byCountry": { "DE": 310, "AT": 45 },
+      "total": 355
+    },
+    {
+      "releaseId": "nw-servicetool@1.5",
+      "unitType": "installations",
+      "byCountry": { "DE": 420, "AT": 60 },
+      "total": 480
+    },
+    {
+      "releaseId": "nw-portal@2.0",
+      "unitType": "accounts",
+      "byCountry": { "DE": 140, "AT": 22 },
+      "total": 162
+    },
+    {
+      "releaseId": "nw-portal@2.1",
+      "unitType": "accounts",
+      "byCountry": { "DE": 610, "AT": 95, "NL": 70 },
+      "total": 775
+    }
+  ]
+}

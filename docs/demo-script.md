@@ -15,7 +15,7 @@ Production URL: **TBD**. Replace before judging.
 | Time | Do | Say |
 |---|---|---|
 | 0:00 | `/` | CRA problem + fact strip |
-| 0:10 | **Log4Shell drill** | Replay, no API spend, real event timing |
+| 0:10 | **Log4Shell drill** | Replay of a real run, no API spend; real event order, idle time shortened (~72 s at 1×, 36 s at 2×) |
 | 0:25 | Timeline + tools | Agents chose tools; rejections re-plan |
 | 0:40 | Matrix → drawer | VEX/decision; evidence with SIMULATED where marked |
 | 0:55 | Clocks | 24h/72h; final due **14d after max(fix, awareness)**; replay confirm is local-only |

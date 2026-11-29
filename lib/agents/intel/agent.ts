@@ -10,7 +10,7 @@ import { loadAgentPrompt } from "../load-prompt";
 import { structuredAgentCall } from "../structured-call";
 import type { IntelInput } from "../inputs";
 import { mergeUsage, type Agent, AgentContext, AgentResult } from "../types";
-import { runToolLoop } from "../tool-loop";
+import { formatEvidenceLedger, runToolLoop } from "../tool-loop";
 
 function buildResearchPrompt(input: IntelInput): string {
   return `You are the Intel Analyst for CVE ${input.cve}.
@@ -68,11 +68,17 @@ export const intelAgent: Agent<IntelInput, IntelOutput> = {
       transport: ctx.toolLoopTransport,
     });
 
+    // Live run 28 Nov: Haiku once answered without calling any tool. Facts without tool evidence are worthless
+    // here, so fail the step (the engine retries it, bounded) instead of producing empty or invented claims.
+    if (!ctx.toolLoopTransport && loop.ledger.length === 0) {
+      throw new Error("Intel made no tool calls; retrying the step");
+    }
+
     const structured = await structuredAgentCall(
       ctx,
       "intel",
       "fast",
-      buildStructuredPrompt(ctx.input, loop.text),
+      `${buildStructuredPrompt(ctx.input, loop.text)}\n\n${formatEvidenceLedger(loop.ledger)}`,
       IntelOutputBaseSchema,
       IntelOutputSchema,
     );

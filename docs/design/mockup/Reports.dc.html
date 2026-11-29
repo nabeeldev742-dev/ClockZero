@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClockZero — Reports</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090F}
+a{color:#9DB8FF}a:hover{color:#C7D6FF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.panel{background:rgba(17,22,33,.72);border:1px solid #1F2737;border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8C98AD}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:7px;font:500 12px 'JetBrains Mono',monospace;border:1px solid #2A3446;color:#C9D3E3;background:rgba(255,255,255,.02);white-space:nowrap}
+.ok{color:#6BE8B2;border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.08)}
+.sim{color:#CDB4FF;border-color:rgba(183,148,246,.45);background:rgba(183,148,246,.1)}
+.hot{color:#FFB08F;border-color:rgba(255,122,69,.5);background:rgba(255,122,69,.12)}
+.tab{height:40px;padding:0 16px;border-radius:10px;border:1px solid transparent;background:transparent;color:#B6C1D3;font:500 14px Inter,sans-serif;cursor:pointer}
+.tab[aria-selected="true"]{background:rgba(255,255,255,.06);border-color:#2A3446;color:#fff}
+.kpi{display:flex;flex-direction:column;gap:6px;padding:18px 20px}
+.kv{font:600 26px 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+.sec{display:flex;flex-direction:column;gap:6px}
+.sent{display:flex;gap:14px;align-items:flex-start;padding:12px 14px;border-radius:12px;border:1px solid transparent;cursor:pointer}
+.sent:hover{background:rgba(255,255,255,.03)}
+.dots{flex:none;display:flex;gap:3px;padding-top:9px}
+.dots span{width:6px;height:6px;border-radius:50%;background:#3DDC97}
+.ctl{height:44px;padding:0 18px;border-radius:10px;border:1px solid #2A3446;background:rgba(255,255,255,.03);color:#E7ECF4;font:500 14px Inter,sans-serif;cursor:pointer}
+.node{padding:12px 14px;border-radius:12px;border:1px solid #1F2737;background:rgba(10,14,22,.7);display:flex;flex-direction:column;gap:6px}
+.link{width:2px;height:22px;margin-left:22px;background:linear-gradient(#7AA2FF,#2A3446)}
+</style>
+</helmet>
+<div style="min-height: 1180px; background: #07090F; color: #E7ECF4; font-family: Inter, system-ui, sans-serif">
+  <header style="border-bottom: 1px solid #161C28">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <a href="Investigation.dc.html" style="color: #B6C1D3; text-decoration: none; font-size: 14px">← Investigation</a>
+      <span style="color: #2A3446" aria-hidden="true">/</span>
+      <span style="font: 600 17px 'Space Grotesk', sans-serif">Regulatory drafts</span>
+      <span class="chip">CVE-2021-44228</span>
+      <span style="flex-grow: 1"></span>
+      <span class="chip ok">all sentences audited</span>
+    </div>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 24px 28px 48px; display: flex; flex-direction: column; gap: 20px">
+    <section aria-label="What you are filing" class="panel" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr))">
+      <div class="kpi" style="border-right: 1px solid #1A2130"><span class="eyebrow">Affected release</span><span class="kv">Gateway 3.1</span><span style="font-size: 13px; color: #B6C1D3">1 of 6 releases</span></div>
+      <div class="kpi" style="border-right: 1px solid #1A2130"><span class="eyebrow">Units in the EU</span><span class="kv">3,850</span><span style="font-size: 13px; color: #B6C1D3">DE · AT · NL · PL · CZ</span></div>
+      <div class="kpi" style="border-right: 1px solid #1A2130"><span class="eyebrow">Exploitation</span><span class="kv" style="color: #FFB08F">Known</span><span style="font-size: 13px; color: #B6C1D3">CISA KEV · <span style="color: #CDB4FF">SIMULATED</span> incident</span></div>
+      <div class="kpi" style="background: radial-gradient(100% 120% at 50% 0%, rgba(255,122,69,.14), rgba(0,0,0,0) 70%)"><span class="eyebrow">Early warning due</span><span class="kv" style="font-variant-numeric: tabular-nums">23:41:18</span><span style="font-size: 13px; color: #B6C1D3">29 Nov · 17:16 UTC</span></div>
+    </section>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); gap: 20px; align-items: start">
+      <section class="panel" aria-label="Draft" style="overflow: hidden; position: relative">
+        <div role="tablist" aria-label="Report kind" style="display: flex; gap: 6px; padding: 12px 14px; border-bottom: 1px solid #1A2130; flex-wrap: wrap">
+          <button class="tab" role="tab" aria-selected="true" type="button">Early warning</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">Notification</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">User advisory</button>
+          <button class="tab" role="tab" aria-selected="false" type="button">CSAF VEX</button>
+        </div>
+        <div aria-hidden="true" style="position: absolute; top: 300px; left: 50%; transform: translateX(-50%) rotate(-14deg); font: 700 140px 'Space Grotesk', sans-serif; color: rgba(255,255,255,.025); letter-spacing: .1em; pointer-events: none">DRAFT</div>
+        <div style="padding: 20px 24px; display: flex; flex-direction: column; gap: 22px; position: relative">
+          <div class="sec">
+            <span class="eyebrow">Finding</span>
+            <div class="sent"><div class="dots" aria-label="2 cited claims"><span></span><span></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">Release <b>nw-gateway@3.1</b> is affected by CVE-2021-44228 (Log4Shell).</p></div>
+            <div class="sent" style="background: rgba(122,162,255,.07); border-color: rgba(122,162,255,.4)"><div class="dots" aria-label="1 cited claim"><span></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">The vulnerable path is reachable: a device header is only trimmed, then logged at an enabled level.</p></div>
+          </div>
+          <div class="sec">
+            <span class="eyebrow">Exploitation</span>
+            <div class="sent"><div class="dots" aria-label="3 cited claims"><span></span><span></span><span></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">The CVE is on the CISA KEV list — exploited in the wild, not specific to our release.</p></div>
+            <div class="sent"><div class="dots" aria-label="2 cited claims"><span></span><span></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">A <span class="chip sim" style="height: 22px">SIMULATED</span> incident shows outbound LDAP from one gateway in Rotterdam.</p></div>
+          </div>
+          <div class="sec">
+            <span class="eyebrow">Impact &amp; action</span>
+            <div class="sent"><div class="dots" aria-label="engine fact"><span style="background: #94A3B8"></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">3,850 devices in five EU member states run this release.</p></div>
+            <div class="sent"><div class="dots" aria-label="1 cited claim"><span></span></div><p style="margin: 0; font-size: 16px; line-height: 1.6">Mitigation: upgrade to NW-Gateway 3.2, which ships log4j-core 2.17.1.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <aside style="display: flex; flex-direction: column; gap: 20px">
+        <section class="panel" aria-label="Proof chain" style="padding: 20px; display: flex; flex-direction: column">
+          <span class="eyebrow" style="margin-bottom: 14px">Proof for the selected sentence</span>
+          <div class="node" style="border-color: rgba(122,162,255,.45)"><span style="font-size: 12px; color: #8C98AD">Sentence</span><span style="font-size: 14px">Vulnerable path is reachable</span></div>
+          <div class="link"></div>
+          <div class="node"><span style="display: flex; gap: 8px; align-items: center"><span class="chip">CL-0008</span><span class="chip hot">affected</span></span><span style="display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px; border-radius: 8px; background: rgba(61,220,151,.1); border: 1px solid rgba(61,220,151,.4); color: #6BE8B2; font: 600 13px Inter; letter-spacing: .04em; align-self: flex-start"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>Verified by Auditor</span></div>
+          <div class="link"></div>
+          <div class="node" style="gap: 8px">
+            <span style="font-size: 12px; color: #8C98AD">Quoted code · 4 files</span>
+            <code class="mono" style="font-size: 12px; line-height: 1.7; color: #E7ECF4; white-space: pre-wrap; padding: 10px; border-radius: 8px; background: #05070C; border: 1px solid #1A2130">11  raw = getHeader("X-Device-Name")
+12  name = normalize(raw)   // trim only
+13  log.info("…{}", name)</code>
+            <span class="mono" style="font-size: 12px; color: #9DB8FF">EV-0016 · EV-0017 · EV-0018 · EV-0019</span>
+          </div>
+        </section>
+
+        <section class="panel" aria-label="Approve" style="padding: 20px; display: flex; flex-direction: column; gap: 12px; background: radial-gradient(90% 60% at 20% 0%, rgba(235,221,189,.07), rgba(17,22,33,.72) 60%)">
+          <div style="display: flex; align-items: center; gap: 14px">
+            <svg width="64" height="64" viewBox="0 0 132 132" aria-hidden="true" style="flex: none; overflow: visible">
+              <defs><radialGradient id="sI" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="#EBDDBD" stop-opacity=".45"/><stop offset="1" stop-color="#EBDDBD" stop-opacity="0"/></radialGradient><radialGradient id="sH" cx="30%" cy="22%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+              <g><animateTransform attributeName="transform" type="rotate" from="0 66 66" to="-360 66 66" dur="40s" repeatCount="indefinite"/><circle cx="66" cy="66" r="58" fill="none" stroke="#EBDDBD" stroke-opacity=".75" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 9.1"/></g>
+              <circle cx="66" cy="66" r="42" fill="#0E131D"/><circle cx="66" cy="66" r="42" fill="url(#sI)"/><circle cx="66" cy="66" r="42" fill="url(#sH)" stroke="#fff" stroke-opacity=".14"/>
+              <g transform="translate(48 48) scale(1.5)" fill="none" stroke="#EBDDBD" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c2.5-5 4.5-7 5.5-6s-1.5 5 .5 5 3.5-5 5-5-0.5 4 1 4 2.5-2 3.5-3"/><path d="M3 21h18"/></g>
+            </svg>
+            <div style="display: flex; flex-direction: column; gap: 2px"><strong style="font: 600 16px 'Space Grotesk'; color: #EBDDBD">Human approval</strong><span style="font-size: 13px; color: #8C98AD">Nothing is filed until you sign.</span></div>
+          </div>
+          <label for="approver" style="font-size: 13px; color: #B6C1D3">Approve as</label>
+          <input id="approver" type="text" placeholder="Your name" style="height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid #2A3446; background: #05070C; color: #E7ECF4; font: 15px Inter, sans-serif">
+          <button type="button" class="ctl" style="background: #FF7A45; border-color: #FF7A45; color: #140804; font-weight: 600">Approve early warning</button>
+          <div style="display: flex; gap: 10px"><button type="button" class="ctl" style="flex: 1">CSAF VEX</button><button type="button" class="ctl" style="flex: 1">Evidence pack</button></div>
+          <span style="font-size: 12px; color: #8C98AD">Drafts, not legal advice. A human signs every report.</span>
+        </section>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { withBundlers } from "@/lib/tools/bundled";
 import { toPurl } from "@/lib/tools/repo/purl";
 import type { RepoEcosystem } from "@/lib/tools/repo/types";
 import { fetchJson } from "@/lib/infra/http";
@@ -51,22 +52,10 @@ function packageToPrefix(
   return toPurl(ecosystem, name, "0").replace(/@0$/, "");
 }
 
-export async function fetchCveAlert(cve: string): Promise<{
-  alertSummary: string;
-  vulnerablePackages: string[];
-}> {
-  const fetched = await fetchJson(
-    `https://api.osv.dev/v1/vulns/${encodeURIComponent(cve)}`,
-    { schema: OsvVulnSchema },
-  );
-  if (!fetched.ok) {
-    throw new Error(`OSV lookup failed for ${cve}`);
-  }
-  const vuln = fetched.data;
-  const summary =
-    vuln.summary?.trim() ||
-    vuln.details?.slice(0, 500)?.trim() ||
-    `Advisory ${cve}`;
+type OsvVuln = z.infer<typeof OsvVulnSchema>;
+
+/** purl prefixes (no version) of every package an OSV record lists as affected. Pure. */
+export function affectedPrefixes(vuln: OsvVuln): string[] {
   const prefixes = new Set<string>();
   for (const aff of vuln.affected ?? []) {
     if (aff.package?.purl) {
@@ -80,5 +69,44 @@ export async function fetchCveAlert(cve: string): Promise<{
     const prefix = packageToPrefix(eco, name);
     if (prefix) prefixes.add(prefix);
   }
-  return { alertSummary: summary, vulnerablePackages: [...prefixes] };
+  return [...prefixes];
+}
+
+async function getVuln(id: string): Promise<OsvVuln | null> {
+  const fetched = await fetchJson(
+    `https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`,
+    {
+      schema: OsvVulnSchema,
+    },
+  );
+  return fetched.ok ? fetched.data : null;
+}
+
+/**
+ * CVE → alert text + affected package prefixes. OSV's CVE records usually carry NO affected packages (verified
+ * 29 Nov for CVE-2021-44228, CVE-2022-22965, CVE-2024-29041): the packages live in the aliased GitHub advisory
+ * (GHSA-…). So when the CVE record lists none, follow up to 3 aliases and collect theirs.
+ */
+export async function fetchCveAlert(cve: string): Promise<{
+  alertSummary: string;
+  vulnerablePackages: string[];
+}> {
+  const vuln = await getVuln(cve);
+  if (!vuln) {
+    throw new Error(`OSV lookup failed for ${cve}`);
+  }
+  const prefixes = new Set(affectedPrefixes(vuln));
+  let summary = vuln.summary?.trim() || "";
+  if (prefixes.size === 0) {
+    for (const alias of (vuln.aliases ?? [])
+      .filter((a) => a !== cve)
+      .slice(0, 3)) {
+      const aliased = await getVuln(alias);
+      if (!aliased) continue;
+      for (const p of affectedPrefixes(aliased)) prefixes.add(p);
+      summary ||= aliased.summary?.trim() ?? "";
+    }
+  }
+  summary ||= vuln.details?.slice(0, 500)?.trim() || `Advisory ${cve}`;
+  return { alertSummary: summary, vulnerablePackages: withBundlers([...prefixes]) };
 }

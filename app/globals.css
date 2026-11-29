@@ -50,9 +50,56 @@ body {
   background-size: 32px 32px;
 }
 
+/* Hero ember glow — absolute so it never consumes layout space */
+.cz-shell::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  top: 100px;
+  right: 6%;
+  z-index: 0;
+  width: min(780px, 58vw);
+  height: min(780px, 58vw);
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgba(255, 122, 69, 0.16) 0%,
+    rgba(255, 122, 69, 0.04) 38%,
+    transparent 70%
+  );
+}
+
 .cz-shell > * {
   position: relative;
   z-index: 1;
+}
+
+.cz-container {
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
+  max-width: 1200px;
+  padding-left: 24px;
+  padding-right: 24px;
+}
+
+@media (min-width: 1024px) {
+  .cz-container {
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+}
+
+.cz-section {
+  padding-top: 64px;
+  padding-bottom: 64px;
+}
+
+@media (min-width: 1024px) {
+  .cz-section {
+    padding-top: 96px;
+    padding-bottom: 96px;
+  }
 }
 
 .cz-room {
@@ -109,6 +156,7 @@ body {
   .cz-btn-primary {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
     height: 52px;
     padding: 0 24px;
@@ -129,9 +177,16 @@ body {
     color: #140804;
   }
 
+  .cz-btn-primary,
+  .cz-btn-ghost {
+    box-sizing: border-box;
+    vertical-align: middle;
+  }
+
   .cz-btn-ghost {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 10px;
     height: 52px;
     padding: 0 24px;

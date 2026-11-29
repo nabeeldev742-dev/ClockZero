@@ -1,0 +1,71 @@
+{
+  "org": {
+    "id": "nordwerk",
+    "name": "Nordwerk Heizsysteme GmbH (fictional)",
+    "kind": "manufacturer"
+  },
+  "products": [
+    {
+      "id": "nw-gateway",
+      "name": "NW-Gateway",
+      "type": "Site gateway service (Java)",
+      "euMarkets": ["DE", "AT", "NL", "PL", "CZ"]
+    },
+    {
+      "id": "nw-servicetool",
+      "name": "NW-ServiceTool",
+      "type": "Technician desktop app (Java)",
+      "euMarkets": ["DE", "AT"]
+    },
+    {
+      "id": "nw-portal",
+      "name": "NW-Portal",
+      "type": "Customer cloud portal (Node.js)",
+      "euMarkets": ["DE", "AT", "NL"]
+    }
+  ],
+  "releases": [
+    {
+      "id": "nw-gateway@3.1",
+      "productId": "nw-gateway",
+      "version": "3.1",
+      "releasedAt": "2025-03-10",
+      "supportUntil": "2030-03-10"
+    },
+    {
+      "id": "nw-gateway@3.2",
+      "productId": "nw-gateway",
+      "version": "3.2",
+      "releasedAt": "2026-06-02",
+      "supportUntil": "2031-06-02"
+    },
+    {
+      "id": "nw-servicetool@1.4",
+      "productId": "nw-servicetool",
+      "version": "1.4",
+      "releasedAt": "2024-11-18",
+      "supportUntil": "2029-11-18"
+    },
+    {
+      "id": "nw-servicetool@1.5",
+      "productId": "nw-servicetool",
+      "version": "1.5",
+      "releasedAt": "2026-02-09",
+      "supportUntil": "2031-02-09"
+    },
+    {
+      "id": "nw-portal@2.0",
+      "productId": "nw-portal",
+      "version": "2.0",
+      "releasedAt": "2024-05-06",
+      "supportUntil": "2027-05-06"
+    },
+    {
+      "id": "nw-portal@2.1",
+      "productId": "nw-portal",
+      "version": "2.1",
+      "releasedAt": "2026-04-20",
+      "supportUntil": "2029-04-20"
+    }
+  ]
+}

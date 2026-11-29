@@ -11,7 +11,10 @@ import {
   upsertRepoFiles,
 } from "@/lib/infra/db/repo-files";
 
-function mapGithubError(err: GithubRepoError): { code: string; message: string } {
+export function mapGithubError(err: GithubRepoError): {
+  code: string;
+  message: string;
+} {
   const map: Record<string, string> = {
     private: "Repository is private",
     too_large: "Repository or download is too large",
@@ -35,6 +38,8 @@ export async function createRepoInvestigationRun(
     cve: string;
     mode: RunMode;
     ref?: string;
+    /** Developer runs (scripts/run.ts) always investigate fresh; the 24 h cache is for the public app. */
+    skipCache?: boolean;
   },
 ): Promise<
   | { runId: string; cached: boolean }
@@ -51,7 +56,19 @@ export async function createRepoInvestigationRun(
   }
 
   if (intake.releases.every((r) => r.components.length === 0)) {
-    return { error: { code: "no_manifests", message: "No manifests found" } };
+    const unresolved = intake.releases.reduce(
+      (n, r) => n + r.unresolved.length,
+      0,
+    );
+    return {
+      error: {
+        code: "no_manifests",
+        message:
+          unresolved > 0
+            ? `Found ${unresolved} dependencies but no exact versions (ranges without a lockfile). Add a lockfile and try again.`
+            : "No supported dependency files found (Maven, Gradle, npm, PyPI, Go).",
+      },
+    };
   }
 
   const repoKey = repoFilesKey(intake.owner, intake.repo);
@@ -79,12 +96,14 @@ export async function createRepoInvestigationRun(
     };
   }
 
-  const cached = await repo.findRecentRepoRun?.({
-    repoKey,
-    sha: intake.sha,
-    cve: input.cve,
-    withinHours: 24,
-  });
+  const cached = input.skipCache
+    ? null
+    : await repo.findRecentRepoRun?.({
+        repoKey,
+        sha: intake.sha,
+        cve: input.cve,
+        withinHours: 24,
+      });
   if (cached) {
     return { runId: cached.id, cached: true };
   }
@@ -103,7 +122,12 @@ export async function createRepoInvestigationRun(
       at: new Date().toISOString(),
       agent: "engine" as const,
       kind: "run.created" as const,
-      payload: { scenario: scenario.id, cve: input.cve, mode: input.mode, kind: "repo" },
+      payload: {
+        scenario: scenario.id,
+        cve: input.cve,
+        mode: input.mode,
+        kind: "repo",
+      },
     },
     {
       seq: 2,

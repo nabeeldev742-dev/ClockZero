@@ -1,0 +1,168 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildCsafVex — Scenario A snapshot > matches snapshot 1`] = `
+{
+  "document": {
+    "category": "csaf_vex",
+    "publisher": {
+      "category": "vendor",
+      "name": "Nordwerk Heizsysteme GmbH (fictional)",
+    },
+    "title": "VEX for CVE-2021-44228",
+    "tracking": {
+      "current_release_date": "2026-11-28T10:00:00.000Z",
+      "generator": {
+        "engine": {
+          "name": "ClockZero",
+          "version": "0.1.0",
+        },
+      },
+      "id": "clockzero-log4shell-vex",
+      "initial_release_date": "2026-11-28T10:00:00.000Z",
+      "revision_history": [
+        {
+          "date": "2026-11-28T10:00:00.000Z",
+          "number": "1",
+          "summary": "Initial VEX draft from ClockZero",
+        },
+      ],
+      "status": "draft",
+      "version": "1",
+    },
+  },
+  "product_tree": {
+    "branches": [
+      {
+        "branches": [
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "NW-Gateway 3.1",
+                "product": {
+                  "name": "NW-Gateway 3.1",
+                  "product_id": "vendor:nordwerk/nw-gateway:3.1",
+                },
+              },
+              {
+                "category": "product_version",
+                "name": "NW-Gateway 3.2",
+                "product": {
+                  "name": "NW-Gateway 3.2",
+                  "product_id": "vendor:nordwerk/nw-gateway:3.2",
+                },
+              },
+            ],
+            "category": "product",
+            "name": "NW-Gateway",
+            "product": {
+              "name": "NW-Gateway",
+              "product_id": "vendor:nordwerk/nw-gateway",
+            },
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "NW-ServiceTool 1.4",
+                "product": {
+                  "name": "NW-ServiceTool 1.4",
+                  "product_id": "vendor:nordwerk/nw-servicetool:1.4",
+                },
+              },
+              {
+                "category": "product_version",
+                "name": "NW-ServiceTool 1.5",
+                "product": {
+                  "name": "NW-ServiceTool 1.5",
+                  "product_id": "vendor:nordwerk/nw-servicetool:1.5",
+                },
+              },
+            ],
+            "category": "product",
+            "name": "NW-ServiceTool",
+            "product": {
+              "name": "NW-ServiceTool",
+              "product_id": "vendor:nordwerk/nw-servicetool",
+            },
+          },
+          {
+            "branches": [
+              {
+                "category": "product_version",
+                "name": "NW-Portal 2.0",
+                "product": {
+                  "name": "NW-Portal 2.0",
+                  "product_id": "vendor:nordwerk/nw-portal:2.0",
+                },
+              },
+              {
+                "category": "product_version",
+                "name": "NW-Portal 2.1",
+                "product": {
+                  "name": "NW-Portal 2.1",
+                  "product_id": "vendor:nordwerk/nw-portal:2.1",
+                },
+              },
+            ],
+            "category": "product",
+            "name": "NW-Portal",
+            "product": {
+              "name": "NW-Portal",
+              "product_id": "vendor:nordwerk/nw-portal",
+            },
+          },
+        ],
+        "category": "vendor",
+        "name": "nordwerk",
+      },
+    ],
+  },
+  "vulnerabilities": [
+    {
+      "cve": "CVE-2021-44228",
+      "flags": [
+        {
+          "label": "inline_mitigations_already_exist",
+          "product_ids": [
+            "vendor:nordwerk/nw-servicetool:1.4",
+          ],
+        },
+        {
+          "label": "component_not_present",
+          "product_ids": [
+            "vendor:nordwerk/nw-servicetool:1.5",
+          ],
+        },
+        {
+          "label": "component_not_present",
+          "product_ids": [
+            "vendor:nordwerk/nw-portal:2.0",
+          ],
+        },
+        {
+          "label": "component_not_present",
+          "product_ids": [
+            "vendor:nordwerk/nw-portal:2.1",
+          ],
+        },
+      ],
+      "product_status": {
+        "fixed": [
+          "vendor:nordwerk/nw-gateway:3.2",
+        ],
+        "known_affected": [
+          "vendor:nordwerk/nw-gateway:3.1",
+        ],
+        "known_not_affected": [
+          "vendor:nordwerk/nw-servicetool:1.4",
+          "vendor:nordwerk/nw-servicetool:1.5",
+          "vendor:nordwerk/nw-portal:2.0",
+          "vendor:nordwerk/nw-portal:2.1",
+        ],
+        "under_investigation": [],
+      },
+    },
+  ],
+}
+`;

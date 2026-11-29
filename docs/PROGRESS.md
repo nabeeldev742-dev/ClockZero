@@ -179,3 +179,51 @@ Checked from the dev machine against live public endpoints.
 - [ ] Vercel deploy; `https://<vercel-url>/api/health` → `{"ok":true,"db":true,...}`
 - [ ] EUVD reachability from Vercel (optional debug route on deploy; dev/probe: 403 unavailable)
 - [ ] Open the PwC link once in a browser
+## Real-repo hardening + demo shortlist (29 Nov)
+
+Free pre-flight: `npx tsx scripts/intake-check.ts <url> <CVE> ...` (intake + OSV only, no LLM). All 9 shortlist
+repos give the expected result with `file:line` evidence:
+
+| Repo | CVE | Free check | Live run |
+|---|---|---|---|
+| christophetd/log4shell-vulnerable-app | CVE-2021-44228 | log4j-core 2.14.1, build.gradle:19 | PASS affected → REPORTABLE_CANDIDATE ($0.31) |
+| l4rm4nd/CVE-2025-55182 (Next.js 16.0.6) | CVE-2025-55182 | next@16.0.6, package.json:2 | PASS affected → REPORTABLE_CANDIDATE ($0.22) |
+| jrrdev/cve-2017-5638 (Struts) | CVE-2017-5638 | struts2-core 2.5, pom.xml:42 | PASS affected → REPORTABLE_CANDIDATE ($0.30) |
+| spring-petclinic@e870b18 | CVE-2021-44228 | not present, BOM complete | PASS not_present → NOT_REPORTABLE ($0.03) |
+| spring-petclinic@e870b18 | CVE-2022-22965 | spring-beans 5.3.14/5.3.15 | REPORTABLE_CANDIDATE, medium confidence, preconditions (JDK 9+, WAR) unconfirmed — defensible ($0.58) |
+| spring-petclinic@d381fb6 | CVE-2022-22965 | Maven fixed 5.3.18, Gradle still 5.3.14 | NEEDS_HUMAN_DECISION ($0.56) |
+| pwnxpl0it/react2shell-lab (Next.js 15.0.3) | CVE-2025-55182 | next@15.0.3, package.json:6 | — |
+| ForbiddenProgrammer/CVE-2021-21315-PoC | CVE-2021-21315 | systeminformation 4.34.15, package-lock.json:344 | — |
+| zwjjustdoit/Xstream-1.4.17 · trganda/ActiveMQ-RCE | CVE-2021-39144 · CVE-2023-46604 | Demo/pom.xml:23 · pom.xml:19 | — |
+
+All live runs: hash chain ok, status awaiting_approval. Gateway remaining after runs: $16.68.
+
+Fixes found by these checks (each general, each with a test):
+- **React2Shell false negative:** Next.js bundles `react-server-dom-*`, so lockfiles never list it. `lib/tools/bundled.ts`
+  maps bundled package → framework; version truth still comes from next's own OSV advisory (GHSA-9qr9-h5gf-34mp,
+  accepted only for known bundlers whose text names the CVE).
+- **"Not present" from incomplete data:** intake records `resolutionGaps`; `deterministicVex` returns
+  `under_investigation` ("absence not proven") when the package is missing but the BOM has gaps.
+- BOM-managed versions fill versionless Maven deps; Gradle `ext`/`def`/`val`/gradle.properties version variables.
+- npm lockfile v1 support; real line numbers for lockfile entries.
+- Component merge prefers the entry with a build-file line (permalink evidence) over GitHub SBOM copies.
+- Spring Boot version per build file (Maven vs Gradle); BOM alignment (no false 5.3.17).
+- Auditor now sees every evidence id the audited text mentions (no "EV-0008 not provided" re-plan loops).
+- Investigator soft time budget 25 s (hard stop 45 s).
+- DB pool: `connectionTimeoutMillis` 10 s, `query_timeout` 20 s (a dropped Neon connection hung one query ~15 min).
+- Dev note: run tests from `D:\Projects\ClockZero` (uppercase). A lowercase `d:\` cwd loads vitest twice →
+  "Cannot read properties of undefined (reading 'config')" in every file.
+
+### CVE discovery — no CVE input needed (29 Nov)
+- `POST /api/repo-scan { repoUrl }` → actively exploited (KEV) CVEs with `file:line`, free (intake + OSV + KEV, no
+  AI), 7–19 s. `lib/engine/repo-scan.ts` (pure `cvesOf`/`buildFindings` tested). Dev: `npx tsx scripts/scan.ts <url>`.
+- Verified on 6 shortlist repos through the dev server; e.g. Next.js app → CVE-2025-55182 @ package.json:2; Struts
+  app → 8 KEV CVEs (Struts ×3, Log4Shell ×2, Spring4Shell, Tomcat ×2). Ordering: known ransomware use first.
+- UI change handed to Cursor: `docs/CURSOR_LIVE_REPO_PROMPT.md` ("Run live" → repo panel, verified chips, limits).
+
+### Drills re-recorded with the current engine (29 Nov)
+- `data/replays/log4shell.json` ← run 81651845 (160 events, $0.34): all 6 decisions match golden; Investigator claim is
+  a fully cited chain (header → normalize → log.info → log4j2.xml); servicetool@1.4 not_affected via JndiLookup
+  removal in shadowJar. `--assert` flagged only "no Auditor rejection" (agents made none) — accepted deliberately.
+- `data/replays/no-false-alarm.json` ← run 00ae178a (88 events, $0.14): ASSERT PASS, includes a real Auditor rejection.
+- Old recordings backed up outside the repo. Gateway remaining: $16.20.

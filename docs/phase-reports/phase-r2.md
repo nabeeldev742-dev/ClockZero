@@ -57,3 +57,21 @@ npm run typecheck && npm run lint && npm test && npm run build
 ## Open for R3
 
 Landing repo form, investigation room repo header, intake event cards, evidence GitHub links (UI only).
+## Validation by Claude Code (29 Nov 2026)
+Regression gate ✅: the only modified existing test (`tests/tools/code.test.ts`) gained a `deps` argument, assertion
+unchanged; no agent, domain or Auditor file changed. typecheck/lint/build ✅, 155 tests ✅ (2 added by Claude Code).
+
+Fixed by Claude Code:
+1. **Critical — `vulnerablePackages` always empty.** OSV CVE records carry no `affected` list (verified live for
+   CVE-2021-44228, CVE-2022-22965, CVE-2024-29041); the packages are on the aliased GHSA record. `fetchCveAlert` now
+   follows up to 3 aliases. Live: Log4Shell → log4j-core (+ repackagings), Spring4Shell → spring-beans/webmvc/…,
+   CVE-2024-29041 → express. Without this the Verifier got no component, `intelGaps` was disabled and engine VEX could
+   not tell "not present" from "fixed". Test: `tests/engine/repo-alert.test.ts`.
+2. **Critical — migration never applied.** `drizzle/0001_repo_intake.sql` was hand-written and not in
+   `drizzle/meta/_journal.json`, so `db:migrate` reported success and applied nothing; every run insert failed
+   (`column "config" does not exist`), demo runs included. Replaced by a generated migration
+   (`0001_loose_the_watchers.sql`, same additive change, journal + snapshot), applied; `check-db.ts` passes.
+3. Misleading "No manifests found" when manifests exist but every version is a range → now says how many were found
+   and suggests a lockfile.
+
+Open (minor): `SnapshotCodeSource.list` reports `bytes` as the path length, not the file size.

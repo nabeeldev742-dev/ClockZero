@@ -9,7 +9,9 @@ import { compute as computeClocks } from "@/lib/domain/clock";
 import { assertScenario } from "./assert-scenario";
 import { csafFromSnapshot } from "./csaf-export";
 import { createInvestigationRun } from "./create-run";
-import { createRepoInvestigationRun } from "./create-repo-run";
+import { createRepoInvestigationRun, mapGithubError } from "./create-repo-run";
+import { scanRepo } from "./repo-scan";
+import { GithubRepoError } from "@/lib/tools/repo/github";
 import { latestReports } from "./reports";
 import { executeRunStep } from "./step";
 import { getScenario, isDemoScenarioId } from "./scenario";
@@ -189,3 +191,18 @@ export async function apiExport(runId: string, type: "csaf" | "evidence-pack") {
 }
 
 export { assertScenario };
+/** Free pre-scan (no AI, no live-run quota): actively exploited CVEs in a public repo. */
+export async function apiScanRepo(repoUrl: string) {
+  try {
+    return { result: await scanRepo(repoUrl), status: 200 as const };
+  } catch (err) {
+    if (err instanceof GithubRepoError) {
+      const e = mapGithubError(err);
+      return { error: e, status: (e.code === "rate_limited" ? 429 : 400) as 400 | 429 };
+    }
+    return {
+      error: { code: "scan_failed", message: err instanceof Error ? err.message.slice(0, 200) : "Scan failed" },
+      status: 502 as const,
+    };
+  }
+}

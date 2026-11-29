@@ -33,7 +33,9 @@ const KEV_MAP_CACHE_KEY = "kev:cve-map";
 
 type KevMap = Map<string, z.infer<typeof KevFeedSchema>["vulnerabilities"][0]>;
 
-async function loadKevMap(deps: ToolDeps): Promise<{ map: KevMap; fallbackUsed: boolean }> {
+export async function loadKevMap(
+  deps: Pick<ToolDeps, "offline" | "cache">,
+): Promise<{ map: KevMap; fallbackUsed: boolean }> {
   if (deps.offline) {
     const feed = readSnapshot<z.infer<typeof KevFeedSchema>>("kev.json");
     return { map: buildMap(feed), fallbackUsed: true };

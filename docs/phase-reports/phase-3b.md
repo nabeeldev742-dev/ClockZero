@@ -39,6 +39,42 @@ npx tsx scripts/run.ts --scenario log4shell --assert --record
 ## Cost
 - $0 in this session (no live LLM).
 
+## Validation by Claude Code (28 Nov 2026)
+Read in full: `step.ts`, `repositories.ts`, `vex-engine.ts`, `scenario.ts`, `api.ts`, `run.ts`, `assert-scenario.ts`.
+
+Fixed before any live run:
+- `run.ts` could not work: imported the `server-only` LLM module (crashes outside Next) and passed a fake
+  "recording" transport that answered `{}` to every structured call (tool loops would spend, then every agent
+  fails). Rewritten: real models via `llm-core`, gateway budget before/after, hard stop at $2 per run.
+- Lock was read-then-write (two requests could both run a paid step). Now one atomic `UPDATE … WHERE lock
+  free RETURNING`. Proven on Neon by `scripts/check-db.ts` (1 of 4 concurrent requests wins; chain verifies).
+- Engine VEX: `packagePresent` was `hasE1` → gateway 3.2 became `component_not_present` instead of `fixed`.
+  Now from the SBOM file. Fake `EV-0001` citation removed (engine records SBOM evidence itself).
+- Supplier advisory loaded from a non-existent file → planted twist #2 missing. Now `supplier-note-nw-gateway.md`.
+- INC-0007 lived in an in-memory map → lost between serverless requests. Rebuilt from `evidence.injected` events.
+- `replanCounts` was never incremented → 3-re-plan cap never fired. Now counted per release / "cve" / "reports";
+  past the cap no trigger is added (spend guard). Report-sentence rejections now trigger a re-plan.
+- Coordinator saw only counts → would re-plan from scratch. Now sees claims, decisions, completed steps, and
+  which releases still need the Investigator.
+- Failed steps were marked done (silent skips). Now retried, max 2, then skipped with a visible event.
+- Superseded EXPOSURE claims now updated in the same step; Auditor not called when nothing is pending;
+  Intel uses the plan step's releases; Verifier purl from SBOM; `fixAvailableAt` from the fixing release date;
+  Reporting gets real fleet numbers; `/key/info` URL unified (`fetchGatewaySpend` in `llm-core`).
+- `assert-scenario.ts` strengthened: golden VEX per release, real rejection (not any verdict), Intel tool calls,
+  Investigator ≥ 2 tool calls on gateway 3.1, ≥ 2 plans, severeIncidentFlag, report counts.
+
+Live Scenario B runs (real cost: $0.137, then ~$0.03; total gateway spend $0.17 of $25):
+- Run 1: Intel made no tool calls (Haiku), engine then wrote VEX with no OSV evidence (false all-clear risk),
+  Investigator ran without E2, Intel JSON truncated at 1000 output tokens. Fixed: Intel fails the step when it
+  made no tool calls; engine VEX waits for OSV evidence; Investigator only for E1+E2 releases (engine-enforced);
+  `MAX_OUTPUT_TOKENS` 4000.
+- Run 2: Coordinator left every `releaseIds` empty (its prompt said so) → Verifier crashed on `undefined`,
+  retried 30× (no model calls, $0). Fixed: empty = all, filtered to valid targets, else skip; failed steps
+  capped at 2 attempts; Coordinator prompt requires explicit ids.
+
+Re-verified: typecheck ✅ · lint ✅ · tests ✅ 106/106 · DB lock + chain ✅.
+Open: a clean live Scenario B pass and the first Scenario A run (developer to approve each run).
+
 ## Notes
 - Tool agents still use Phase 3a ledger + `formatEvidenceLedger`; engine wires a per-step evidence sink into tools.
 - Drizzle `allocateEvidenceId` stubs are placeholders; step allocates ids from snapshot + buffer (same as memory repo).

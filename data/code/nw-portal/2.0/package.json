@@ -1,0 +1,10 @@
+{
+  "name": "nw-portal",
+  "version": "2.0.0",
+  "description": "Fictional Nordwerk customer portal (demo data only)",
+  "private": true,
+  "dependencies": {
+    "express": "4.17.1",
+    "jsonwebtoken": "9.0.2"
+  }
+}

@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import { fetchJson } from "@/lib/infra/http";
 
+import { BUNDLER_PREFIXES } from "./bundled";
 import type { ToolDeps } from "./deps";
 import { readSnapshot } from "./snapshots";
 import type { ToolResult } from "./types";
@@ -17,6 +18,8 @@ const OsvBatchSchema = z.object({
 const OsvVulnSchema = z.object({
   id: z.string(),
   aliases: z.array(z.string()).optional(),
+  summary: z.string().optional(),
+  details: z.string().optional(),
   affected: z
     .array(
       z.object({
@@ -49,11 +52,27 @@ const OsvVulnSchema = z.object({
 
 export type OsvVuln = z.infer<typeof OsvVulnSchema>;
 
-export type OsvQueryRow = { purl: string; vulnIds: string[] };
+/**
+ * `matchesAlertCve` is resolved here (advisory id → aliases) so the Intel agent never has to guess
+ * whether e.g. GHSA-jfh8-c2jp-5v3q is CVE-2021-44228. `otherVulnIds` are informational only (§9.2 [R3]).
+ */
+export type OsvQueryRow = {
+  purl: string;
+  vulnIds: string[];
+  matchesAlertCve: boolean;
+  alertAdvisoryIds: string[];
+  otherVulnIds: string[];
+};
 
 export function vulnMatchesCve(vuln: OsvVuln, alertCve: string): boolean {
   if (vuln.id === alertCve) return true;
-  return vuln.aliases?.includes(alertCve) ?? false;
+  if (vuln.aliases?.includes(alertCve)) return true;
+  // A bundling framework's own advisory for the bundled copy names the upstream CVE only in its text
+  // (GHSA-9qr9-h5gf-34mp for next: "tracked upstream as CVE-2025-55182"). Accepted ONLY for known bundlers.
+  const bundlerAdvisory = (vuln.affected ?? []).some((a) =>
+    BUNDLER_PREFIXES.has(a.package?.purl?.replace(/@.*$/, "") ?? `pkg:npm/${a.package?.name ?? ""}`),
+  );
+  return bundlerAdvisory && `${vuln.summary ?? ""} ${vuln.details ?? ""}`.includes(alertCve);
 }
 
 function fixedVersions(vuln: OsvVuln): string[] {
@@ -129,10 +148,25 @@ export async function osvQuery(
     fallbackUsed = true;
   }
 
-  const data: OsvQueryRow[] = purls.map((purl, i) => ({
-    purl,
-    vulnIds: body.results[i]?.vulns?.map((v) => v.id) ?? [],
-  }));
+  const idsPerPurl = purls.map((_, i) => body.results[i]?.vulns?.map((v) => v.id) ?? []);
+  const matching = new Set<string>();
+  for (const id of new Set(idsPerPurl.flat())) {
+    const loaded = await loadVuln(deps, id);
+    if (loaded?.fallbackUsed) fallbackUsed = true;
+    if (loaded && vulnMatchesCve(loaded.vuln, cve)) matching.add(id);
+  }
+
+  const data: OsvQueryRow[] = purls.map((purl, i) => {
+    const vulnIds = idsPerPurl[i] ?? [];
+    const alertAdvisoryIds = vulnIds.filter((id) => matching.has(id));
+    return {
+      purl,
+      vulnIds,
+      matchesAlertCve: alertAdvisoryIds.length > 0,
+      alertAdvisoryIds,
+      otherVulnIds: vulnIds.filter((id) => !matching.has(id)),
+    };
+  });
 
   const excerpt = JSON.stringify(data, null, 2);
   const evidenceId = deps.sink.add({
@@ -174,51 +208,45 @@ function bodyFromPurlMap(
   }
 }
 
+/** Fetch one advisory (cache → live → snapshot), without recording evidence. */
+export async function loadVuln(
+  deps: Pick<ToolDeps, "offline" | "cache">,
+  id: string,
+): Promise<{ vuln: OsvVuln; fallbackUsed: boolean } | null> {
+  const fromSnapshot = () => {
+    try {
+      return { vuln: readSnapshot<OsvVuln>(snapshotFileForVulnId(id)), fallbackUsed: true };
+    } catch {
+      return null;
+    }
+  };
+  if (deps.offline) return fromSnapshot();
+
+  const cacheKey = `osv:vuln:${id}`;
+  const cached = await deps.cache.get<OsvVuln>(cacheKey);
+  if (cached) return { vuln: cached, fallbackUsed: false };
+
+  const fetched = await fetchJson(
+    `https://api.osv.dev/v1/vulns/${encodeURIComponent(id)}`,
+    { schema: OsvVulnSchema },
+  );
+  if (fetched.ok) {
+    await deps.cache.set(cacheKey, fetched.data);
+    return { vuln: fetched.data, fallbackUsed: false };
+  }
+  return fromSnapshot();
+}
+
 export async function osvVuln(
   deps: ToolDeps,
   id: string,
   cve: string,
 ): Promise<ToolResult<{ id: string; aliases: string[]; affectedRanges: unknown[]; fixedVersions: string[] }>> {
-  const cacheKey = `osv:vuln:${id}`;
-  let vuln: OsvVuln | null = null;
-  let fallbackUsed = false;
-
-  if (!deps.offline) {
-    const cached = await deps.cache.get<OsvVuln>(cacheKey);
-    if (cached) {
-      vuln = cached;
-    } else {
-      const fetched = await fetchJson(`https://api.osv.dev/v1/vulns/${id}`, {
-        schema: OsvVulnSchema,
-      });
-      if (fetched.ok) {
-        vuln = fetched.data;
-        await deps.cache.set(cacheKey, vuln);
-      } else {
-        try {
-          vuln = readSnapshot<OsvVuln>(snapshotFileForVulnId(id));
-          fallbackUsed = true;
-        } catch {
-          return {
-            ok: false,
-            error: "not_found",
-            message: `No snapshot for ${id}`,
-          };
-        }
-      }
-    }
-  } else {
-    try {
-      vuln = readSnapshot<OsvVuln>(snapshotFileForVulnId(id));
-      fallbackUsed = true;
-    } catch {
-      return {
-        ok: false,
-        error: "not_found",
-        message: `No snapshot for ${id}`,
-      };
-    }
+  const loaded = await loadVuln(deps, id);
+  if (!loaded) {
+    return { ok: false, error: "not_found", message: `No data or snapshot for ${id}` };
   }
+  const { vuln, fallbackUsed } = loaded;
 
   const data = {
     id: vuln.id,

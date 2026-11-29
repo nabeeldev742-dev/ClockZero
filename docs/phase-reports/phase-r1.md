@@ -55,3 +55,16 @@ purls). All fixed in commit `fix(repo): validation findings 1–6`:
 | 6 | SBOM packages from `externalRefs` purl via `fromPurl`; no ecosystem guessing | `github.test.ts` |
 
 **Re-verified:** typecheck, lint, **144 tests**, build green.
+
+## Validation of fixes by Claude Code (29 Nov 2026)
+All 6 findings fixed and tested (pax paths, gunzip/download caps, dot names, test/dev exclusion, deps.dev Zod,
+SPDX purls). Two follow-ups fixed directly by Claude Code: the Gradle test filter missed the parenthesised form
+`testImplementation('g:a:v')` (common in real builds; test added), and an oversized archive only produced a warning
+and continued with zero files — it now throws `too_large`. 145 tests ✅, typecheck/lint/build ✅.
+
+**Live intake smoke test (real repos, no LLM):**
+- `christophetd/log4shell-vulnerable-app@c962aab` — 37 components, found `log4j-core@2.14.1` via
+  `spring-boot-starter-log4j2` (build.gradle:19), 5.1 s.
+- `reznok/Spring4Shell-POC@cee9a21` — 41 components, found `spring-beans@5.3.15` via
+  `spring-boot-starter-web → spring-web` (pom.xml:26), 2.7 s.
+R1 accepted. Next: R2 (engine integration).

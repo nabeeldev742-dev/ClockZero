@@ -54,6 +54,8 @@ export type IntakeRelease = {
   components: IntakeComponent[];
   unresolved: DirectDep[];
   excludedDevOrTest: DirectDep[];
+  /** Why this release's bill of materials may be incomplete (empty = complete). "Not present" is unproven otherwise. */
+  resolutionGaps: string[];
 };
 
 export type IntakeResult = {

@@ -25,6 +25,11 @@ export function KeyMoments({
           All {totalEvents} events →
         </button>
       </div>
+      {moments.length === 0 && (
+        <p className="text-sm text-cz-muted">
+          Key moments appear as the agents work.
+        </p>
+      )}
       {moments.map((m) => (
         <article
           key={m.id}

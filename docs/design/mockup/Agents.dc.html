@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClockZero — Agent identity</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#06080D}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#8C98AD}
+.surface{background:#0C1018;border:1px solid #1A2130;border-radius:20px}
+.agent{display:flex;flex-direction:column;align-items:flex-start;gap:14px;padding:30px 24px}
+.wrap{position:relative;width:132px;height:132px;display:flex;align-items:center;justify-content:center}
+.halo{position:absolute;inset:0;overflow:visible}
+.orb{position:relative;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.16) 0%,rgba(255,255,255,.04) 38%,rgba(255,255,255,0) 60%),radial-gradient(70% 70% at 50% 60%,var(--c2) 0%,rgba(0,0,0,0) 75%),#0E131D;
+  border:1px solid rgba(255,255,255,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -12px 24px rgba(0,0,0,.45),0 18px 40px -16px var(--c1);color:var(--c1)}
+.orb svg{width:30px;height:30px}
+.role{font-size:14px;line-height:1.55;color:#AEB8C9;max-width:240px}
+.name{font:600 18px 'Space Grotesk',sans-serif;letter-spacing:-.01em}
+.row{display:flex;align-items:center;gap:28px;flex-wrap:wrap}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinr{to{transform:rotate(-360deg)}}
+@keyframes breathe{0%,100%{opacity:.55}50%{opacity:1}}
+.spin{transform-origin:66px 66px;animation:spin 16s linear infinite}
+.sweep{transform-origin:66px 66px;animation:spin 4s linear infinite}
+.slow{transform-origin:66px 66px;animation:spinr 40s linear infinite}
+.breathe{animation:breathe 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.spin,.sweep,.slow,.breathe{animation:none}}
+</style>
+</helmet>
+<div style="min-height: 1560px; background: #06080D; color: #E7ECF4; font-family: Inter, system-ui, sans-serif; position: relative">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background-image: radial-gradient(rgba(255,255,255,.05) 1px, rgba(0,0,0,0) 1px); background-size: 32px 32px"></div>
+
+  <div style="position: relative; max-width: 1280px; margin: 0 auto; padding: 80px 32px 48px; display: flex; flex-direction: column; gap: 16px">
+    <span class="eyebrow">Visual identity · agents</span>
+    <h1 style="margin: 0; font: 700 52px/1.05 'Space Grotesk', sans-serif; letter-spacing: -.03em; max-width: 900px">One family. Eight signatures.<br><span style="color: #7E8BA3">Every agent has a halo you can spot from across the room.</span></h1>
+    <p style="margin: 0; font-size: 17px; line-height: 1.6; color: #AEB8C9; max-width: 700px">Same glass orb, same line icon style. What makes each agent unique is its halo: the shape tells you who it is, the colour tells you what it means (blue gathers, rose judges, ember is the law, ivory is a human).</p>
+  </div>
+
+  <section aria-label="Agents" style="position: relative; max-width: 1280px; margin: 0 auto; padding: 0 32px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: #1A2130; border: 1px solid #1A2130; border-radius: 22px; overflow: hidden">
+
+    <article class="agent" style="background: #0A0E15">
+      <div class="wrap" style="color: #8DAEFF">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <circle cx="66" cy="66" r="58" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1"/>
+          <g class="spin"><circle cx="66" cy="8" r="3.5" fill="currentColor"/><circle cx="116.2" cy="95" r="2.5" fill="currentColor" fill-opacity=".7"/><circle cx="15.8" cy="95" r="2.5" fill="#FF7A45"/></g>
+        </svg>
+        <div class="orb" style="--c1: #8DAEFF; --c2: rgba(122,162,255,.38)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 12h3c2 0 3-1 4-3l1.5-2.5M10 12c2 0 3 1 4 3l1.5 2.5"/></svg>
+        </div>
+      </div>
+      <span class="name">Coordinator</span><span class="role">Orbit ring with moving plans. Plans the investigation and re-plans when work comes back.</span>
+    </article>
+
+    <article class="agent" style="background: #0A0E15">
+      <div class="wrap" style="color: #8DAEFF">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <circle cx="66" cy="66" r="57" fill="none" stroke="currentColor" stroke-opacity=".45" stroke-width="5" stroke-dasharray="1.2 13.7"/>
+          <g class="sweep"><path d="M66 6 A60 60 0 0 1 117.96 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></g>
+        </svg>
+        <div class="orb" style="--c1: #8DAEFF; --c2: rgba(122,162,255,.38)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l5.5-5.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>
+        </div>
+      </div>
+      <span class="name">Intel Analyst</span><span class="role">Radar ticks with a live sweep. Checks components against OSV, CISA KEV and EPSS.</span>
+    </article>
+
+    <article class="agent" style="background: #0A0E15">
+      <div class="wrap" style="color: #8DAEFF">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="breathe">
+            <path d="M8 30V8h22M102 8h22v22M124 102v22h-22M30 124H8v-22"/>
+          </g>
+          <path d="M20 66h92" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="2 4"/>
+        </svg>
+        <div class="orb" style="--c1: #8DAEFF; --c2: rgba(122,162,255,.5)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 9l-3 3 3 3M14 9l3 3-3 3"/></svg>
+        </div>
+      </div>
+      <span class="name">Investigator</span><span class="role">Scan brackets framing the code. Reads it and quotes the exact lines.</span>
+    </article>
+
+    <article class="agent" style="background: #0F0B10">
+      <div class="wrap" style="color: #FF8A96">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <circle cx="66" cy="66" r="56" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="1.5"/>
+          <circle cx="66" cy="66" r="63" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-dasharray="2 6"/>
+          <path d="M66 2v13M66 117v13M2 66h13M117 66h13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <div class="orb" style="--c1: #FF8A96; --c2: rgba(255,92,108,.42)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>
+        </div>
+      </div>
+      <span class="name" style="color: #FF9AA5">Auditor</span><span class="role">The reticle: inspects every claim against its evidence. Sends back what isn't proven.</span>
+    </article>
+
+    <article class="agent" style="background: #0A0E15">
+      <div class="wrap" style="color: #6BE8B2">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <circle cx="66" cy="66" r="57" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/>
+          <circle cx="66" cy="66" r="62" fill="none" stroke="currentColor" stroke-opacity=".15" stroke-width="1"/>
+          <circle cx="66" cy="9" r="4" fill="#0A0E15" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <div class="orb" style="--c1: #8DAEFF; --c2: rgba(122,162,255,.38)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>
+        </div>
+      </div>
+      <span class="name">Verifier</span><span class="role">A sealed double ring. Proposes the fix and rescans it before anyone trusts it.</span>
+    </article>
+
+    <article class="agent" style="background: #0A0E15">
+      <div class="wrap" style="color: #8DAEFF">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.5">
+            <path d="M24 108 A58 58 0 0 1 8 66" stroke-opacity=".3"/>
+            <path d="M18 116 A64 64 0 0 1 2 66" stroke-opacity=".2"/>
+            <path d="M108 108 A58 58 0 0 0 124 66" stroke-opacity=".9"/>
+            <path d="M114 116 A64 64 0 0 0 130 66" stroke-opacity=".55"/>
+            <path d="M120 124 A70 70 0 0 0 136 66" stroke-opacity=".3"/>
+          </g>
+        </svg>
+        <div class="orb" style="--c1: #8DAEFF; --c2: rgba(122,162,255,.38)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>
+        </div>
+      </div>
+      <span class="name">Reporting Officer</span><span class="role">Layered arcs like stacked pages. Drafts the 24 h and 72 h reports.</span>
+    </article>
+
+    <article class="agent" style="background: #100C09">
+      <div class="wrap" style="color: #FF9B6E">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <polygon points="116.2,37 116.2,95 66,124 15.8,95 15.8,37 66,8" fill="none" stroke="currentColor" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round"/>
+          <g fill="currentColor"><circle cx="66" cy="8" r="2.5"/><circle cx="116.2" cy="37" r="2.5"/><circle cx="116.2" cy="95" r="2.5"/><circle cx="66" cy="124" r="2.5"/><circle cx="15.8" cy="95" r="2.5"/><circle cx="15.8" cy="37" r="2.5"/></g>
+        </svg>
+        <div class="orb" style="--c1: #FF9B6E; --c2: rgba(255,122,69,.42)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-2.5 6a2.5 2.5 0 005 0zM19 7l-2.5 6a2.5 2.5 0 005 0z"/></svg>
+        </div>
+      </div>
+      <span class="name" style="color: #FFB08F">The law, in code</span><span class="role">A fixed hexagon that never moves. The CRA decision table, never a model’s opinion.</span>
+    </article>
+
+    <article class="agent" style="background: #0F0D09">
+      <div class="wrap" style="color: #EBDDBD">
+        <svg class="halo" viewBox="0 0 132 132" aria-hidden="true">
+          <g class="slow"><circle cx="66" cy="66" r="58" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 9.1"/></g>
+          <circle cx="66" cy="66" r="51" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="1"/>
+        </svg>
+        <div class="orb" style="--c1: #EBDDBD; --c2: rgba(235,221,189,.28)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c2.5-5 4.5-7 5.5-6s-1.5 5 .5 5 3.5-5 5-5-0.5 4 1 4 2.5-2 3.5-3"/><path d="M3 21h18"/></svg>
+        </div>
+      </div>
+      <span class="name" style="color: #EBDDBD">Human approval</span><span class="role">A seal edge. Nothing is filed until a person signs.</span>
+    </article>
+  </section>
+
+  <section aria-label="States and stamps" style="position: relative; max-width: 1280px; margin: 0 auto; padding: 48px 32px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+    <div class="surface" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+      <span class="eyebrow">Node states (halo + orb)</span>
+      <div class="row">
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div class="orb" style="width: 52px; height: 52px; --c1: #5C6A82; --c2: rgba(92,106,130,.2); opacity: .7"><svg style="width: 20px; height: 20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg></div><span style="font-size: 12px; color: #8C98AD">Waiting · halo off</span></div>
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div class="orb" style="width: 52px; height: 52px; --c1: #8DAEFF; --c2: rgba(122,162,255,.55); box-shadow: 0 0 0 6px rgba(122,162,255,.12), 0 0 30px rgba(122,162,255,.5)"><svg style="width: 20px; height: 20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/></svg></div><span style="font-size: 12px; color: #8DAEFF">Working · halo animates</span></div>
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div class="orb" style="width: 52px; height: 52px; --c1: #6BE8B2; --c2: rgba(61,220,151,.28)"><svg style="width: 20px; height: 20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4 4 8-8"/></svg></div><span style="font-size: 12px; color: #6BE8B2">Done · halo still</span></div>
+        <div style="display: flex; flex-direction: column; gap: 8px; align-items: center"><div class="orb" style="width: 52px; height: 52px; --c1: #FF8A96; --c2: rgba(255,92,108,.35)"><svg style="width: 20px; height: 20px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 8l8 8M16 8l-8 8"/></svg></div><span style="font-size: 12px; color: #FF8A96">Sent back · halo flashes rose</span></div>
+      </div>
+    </div>
+    <div class="surface" style="padding: 24px; display: flex; flex-direction: column; gap: 18px">
+      <span class="eyebrow">In 3D (Three.js)</span>
+      <ul style="margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: #AEB8C9">
+        <li>Orb = real glass sphere (transmission, soft environment light), coloured core.</li>
+        <li>Halo = thin emissive geometry around it: ring + orbiting points, tick ring with sweep, corner brackets, reticle, double ring, arc stack, hexagon, dotted seal.</li>
+        <li>Only the active agent’s halo animates and blooms; evidence particles travel between orbs.</li>
+        <li>Rejection: the Auditor’s reticle snaps tight and flashes rose; a particle returns to the Coordinator.</li>
+      </ul>
+    </div>
+  </section>
+  <div style="height: 80px"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

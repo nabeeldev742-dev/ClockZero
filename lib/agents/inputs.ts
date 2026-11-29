@@ -16,6 +16,11 @@ export type InvestigatorInput = {
   releaseId: string;
   claimsAndEvidence: string;
   supplierAdvisory: string;
+  /**
+   * Already-accepted evidence the EXPOSURE claim may cite besides its own code quotes — notably E1 (SBOM + OSV:
+   * the vulnerable version is present). Real repos resolve versions transitively, so code alone cannot show them.
+   */
+  citableEvidence?: { id: string; label: string }[];
 };
 
 export type VerifierInput = {

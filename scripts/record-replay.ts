@@ -20,7 +20,7 @@ import {
 
 config({ path: ".env.local" });
 
-const DONE = new Set(["awaiting_approval", "completed", "failed"]);
+const DONE = new Set(["awaiting_approval", "completed"]);
 
 function matrixCells(snap: RunSnapshot) {
   const releases = [
@@ -98,10 +98,13 @@ async function main() {
     console.error("Run not found");
     process.exit(1);
   }
-  if (!DONE.has(snap.run.status)) {
-    console.warn(
-      `Warning: run status is ${snap.run.status} (prefer awaiting_approval or completed)`,
+  // Judges watch this file: only record a finished run whose audit chain verifies (use --out for test exports).
+  const chain = verifyChain(snap.events);
+  if ((!DONE.has(snap.run.status) || !chain.ok) && outIdx < 0) {
+    console.error(
+      `Refusing to record: status ${snap.run.status}, chain ${chain.ok ? "ok" : "broken"}. Use --out for a test export.`,
     );
+    process.exit(1);
   }
   if (!isReplayScenario(snap.run.scenario)) {
     console.error(`Unknown scenario: ${snap.run.scenario}`);

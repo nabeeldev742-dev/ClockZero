@@ -178,10 +178,15 @@ export function buildPhaseRail(
   const reportingStarted = events.some((e) => e.agent === "reporting");
   const active = deriveActiveChainAgent(events);
 
+  const auditStarted = events.some((e) => e.kind === "audit.verdict");
+  const draftsDone =
+    events.some((e) => e.kind === "report.drafted") && active !== "reporting";
   const auditBar =
     rejections > 0
       ? `linear-gradient(90deg, #3DDC97 70%, #FF5C6C 70%)`
-      : "#3DDC97";
+      : auditStarted
+        ? "#3DDC97"
+        : "#1F2737";
 
   return [
     {
@@ -208,7 +213,9 @@ export function buildPhaseRail(
       caption:
         rejections > 0
           ? `${rejections} rejected${replans ? " → re-plan" : ""}`
-          : "✓ claims checked",
+          : auditStarted
+            ? "✓ claims checked"
+            : "next",
       captionClass: rejections > 0 ? "text-cz-rose" : undefined,
     },
     {
@@ -236,9 +243,13 @@ export function buildPhaseRail(
     {
       id: "report",
       label: "Report",
-      bar: reportingStarted ? "#7AA2FF" : "#1F2737",
-      caption: reportingStarted ? "● drafting" : "next",
-      captionClass: reportingStarted ? "text-cz-muted" : "text-[#6B7891]",
+      bar: draftsDone ? "#3DDC97" : reportingStarted ? "#7AA2FF" : "#1F2737",
+      caption: draftsDone ? "✓ drafts ready" : reportingStarted ? "● drafting" : "next",
+      captionClass: draftsDone
+        ? undefined
+        : reportingStarted
+          ? "text-cz-muted"
+          : "text-[#6B7891]",
     },
   ];
 }

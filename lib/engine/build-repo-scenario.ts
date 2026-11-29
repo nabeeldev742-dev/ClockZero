@@ -23,8 +23,10 @@ export async function buildRepoScenarioConfig(
   }));
   const components: ScenarioConfig["components"] = {};
   const excludedDevOrTest: ScenarioConfig["excludedDevOrTest"] = {};
+  const resolutionGaps: Record<string, string[]> = {};
   for (const rel of intake.releases) {
     components[rel.id] = rel.components;
+    if (rel.resolutionGaps.length > 0) resolutionGaps[rel.id] = rel.resolutionGaps;
     if (rel.excludedDevOrTest.length > 0) {
       excludedDevOrTest[rel.id] = rel.excludedDevOrTest;
     }
@@ -49,5 +51,6 @@ export async function buildRepoScenarioConfig(
     },
     components,
     excludedDevOrTest,
+    resolutionGaps,
   };
 }

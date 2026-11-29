@@ -39,5 +39,7 @@ export type ScenarioConfig = {
   };
   components: Record<string, IntakeComponent[]>;
   excludedDevOrTest?: Record<string, DirectDep[]>;
+  /** Repo runs: per release, why the bill of materials may be incomplete (see IntakeRelease.resolutionGaps). */
+  resolutionGaps?: Record<string, string[]>;
   fleet?: ScenarioFleetRelease[];
 };

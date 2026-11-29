@@ -16,6 +16,33 @@ export const CreateRunRepoBody = z.object({
 
 export const CreateRunBody = z.union([CreateRunDemoBody, CreateRunRepoBody]);
 
+/** Free pre-scan (no AI): which actively exploited (CISA KEV) CVEs does this repo carry? */
+export const RepoScanBody = z.object({ repoUrl: z.string().url().max(300) });
+
+export type RepoScanFinding = {
+  cve: string;
+  kevDateAdded?: string;
+  knownRansomware?: string;
+  summary?: string;
+  /** Where it was found: purl plus build-file location when known. */
+  packages: { purl: string; file?: string; line?: number; via: string[] }[];
+};
+
+export type RepoScanResult = {
+  owner: string;
+  repo: string;
+  sha: string;
+  permalinkBase: string;
+  components: number;
+  /** Actively exploited CVEs (KEV), most recently added first. Investigate these. */
+  exploited: RepoScanFinding[];
+  /** Known CVEs present but NOT on KEV: normal patching, no CRA 24 h clock. */
+  otherKnownCves: number;
+  /** Dependencies whose version could not be resolved: a clean result is then not a proof. */
+  resolutionGaps: number;
+  warnings: string[];
+};
+
 export const EventsQuery = z.object({
   after: z.coerce.number().int().min(0).optional(),
 });

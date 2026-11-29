@@ -54,7 +54,7 @@ const claimDraftShape = {
   type: ClaimType,
   releaseId: z.string().optional(),
   cve: z.string(),
-  statement: z.string().max(400),
+  statement: z.string().max(1000),
   vex: VexStatus.optional(),
   justification: Justification.optional(),
   evidenceIds: z.array(z.string()).min(1),
@@ -78,7 +78,7 @@ export type ClaimDraft = z.infer<typeof ClaimDraft>;
 export const AuditVerdict = z.object({
   targetId: z.string(),
   verdict: z.enum(["accepted", "rejected", "needs_more_evidence"]),
-  reason: z.string().max(300),
+  reason: z.string().max(1000),
   requiredEvidence: z.string().optional(),
 });
 export type AuditVerdict = z.infer<typeof AuditVerdict>;
@@ -86,8 +86,8 @@ export type AuditVerdict = z.infer<typeof AuditVerdict>;
 export const PlanStep = z.object({
   agent: z.enum(["intel", "investigator", "verifier", "reporting", "auditor"]),
   releaseIds: z.array(z.string()),
-  task: z.string().max(200),
-  reason: z.string().max(200),
+  task: z.string().max(500),
+  reason: z.string().max(500),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 

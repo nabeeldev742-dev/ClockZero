@@ -19,6 +19,8 @@ import {
   deriveAgentOrbStates,
   deriveNowCaption,
 } from "@/lib/shared/room-view";
+import { captionFromOrbStates } from "@/components/room/stage-caption";
+import { SiteFooter } from "@/components/ui/SiteFooter";
 import type { ApiEventsPayload } from "@/lib/shared/ui-types";
 
 type Props = {
@@ -54,10 +56,10 @@ export function InvestigationView({
     () => deriveAgentOrbStates(data.events, data.run.status),
     [data.events, data.run.status],
   );
-  const caption = useMemo(
-    () => deriveNowCaption(data.events, data.claims),
-    [data.events, data.claims],
-  );
+  const caption = useMemo(() => {
+    const fallback = deriveNowCaption(data.events, data.claims);
+    return captionFromOrbStates(states, fallback);
+  }, [data.events, data.claims, states]);
   const tiles = useMemo(
     () => buildPortfolioTiles(data.matrix, data.decisions, data.evidence),
     [data.matrix, data.decisions, data.evidence],
@@ -76,7 +78,7 @@ export function InvestigationView({
   return (
     <div className="cz-room min-h-screen">
       <header className="border-b border-[#161C28]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-4 px-7 py-3.5">
+        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-4 gap-y-2 px-6 py-3.5 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5 text-cz-text">
             <ClockZeroLogo size={26} />
             <span className="font-display text-[17px] font-bold">ClockZero</span>
@@ -102,18 +104,20 @@ export function InvestigationView({
           <span className="cz-chip border-[#33405A] bg-slate-500/10 text-[#B5C0D0]">
             {interaction === "replay" ? "REPLAY" : data.mode.toUpperCase()}
           </span>
-          <span className="grow" />
-          {headerExtra}
-          <Link
-            href={reportsHref}
-            className="cz-ctl inline-flex h-9 items-center border-cz-ember bg-cz-ember font-semibold text-[#140804]"
-          >
-            View drafts →
-          </Link>
+          <span className="min-w-2 grow" />
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {headerExtra}
+            <Link
+              href={reportsHref}
+              className="cz-ctl inline-flex h-9 shrink-0 items-center border-cz-ember bg-cz-ember font-semibold text-[#140804]"
+            >
+              View drafts →
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-[1440px] flex-col gap-5 px-7 py-6">
+      <main className="cz-container flex flex-col gap-5 py-6">
         {data.events.some(
           (e) =>
             e.kind === "run.completed" &&
@@ -151,22 +155,26 @@ export function InvestigationView({
           />
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-          <PortfolioTiles
-            tiles={tiles}
-            onSelect={(id) => {
-              setReleaseFilter(id);
-              setFocusEvidence(null);
-              setHighlightLines(null);
-              setDrawerOpen(true);
-            }}
-          />
-          <KeyMoments
-            moments={moments}
-            totalEvents={data.events.length}
-            onOpenEvidence={openEvidence}
-            onExpandLog={() => setLogOpen(true)}
-          />
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            <PortfolioTiles
+              tiles={tiles}
+              onSelect={(id) => {
+                setReleaseFilter(id);
+                setFocusEvidence(null);
+                setHighlightLines(null);
+                setDrawerOpen(true);
+              }}
+            />
+          </div>
+          <div className="lg:col-span-5">
+            <KeyMoments
+              moments={moments}
+              totalEvents={data.events.length}
+              onOpenEvidence={openEvidence}
+              onExpandLog={() => setLogOpen(true)}
+            />
+          </div>
         </div>
 
         <EventLogCollapse
@@ -182,16 +190,13 @@ export function InvestigationView({
         />
       </main>
 
-      <footer className="flex flex-wrap justify-between gap-3 border-t border-[#161C28] px-7 py-4 text-xs text-cz-muted">
+      <div className="cz-container border-t border-[#161C28] py-3 text-xs text-cz-muted">
         <span>
           {interaction === "replay" ? "REPLAY" : data.mode.toUpperCase()} ·{" "}
           <CountUp value={data.run.spendUsd} prefix="$" decimals={4} />
         </span>
-        <span>
-          Drafts, not legal advice. Nordwerk and incidents are fictional and
-          labelled SIMULATED.
-        </span>
-      </footer>
+      </div>
+      <SiteFooter />
 
       <EvidenceDrawer
         open={drawerOpen}

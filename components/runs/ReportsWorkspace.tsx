@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { AgentOrb } from "@/components/agents/AgentOrb";
+import { SiteFooter } from "@/components/ui/SiteFooter";
 import { CountUp } from "@/components/motion/CountUp";
 import { fleetEuSummary } from "@/lib/shared/fleet-display";
 import { hasReportableRelease } from "@/lib/shared/investigation-view";
@@ -155,8 +156,8 @@ export function ReportsWorkspace(props: Props) {
   return (
     <div className="cz-room min-h-screen">
       <header className="border-b border-[#161C28]">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-4 px-7 py-3.5">
-          <Link href={roomHref} className="cz-link text-sm">
+        <div className="cz-container flex flex-wrap items-center gap-x-4 gap-y-2 py-3.5">
+          <Link href={roomHref} className="cz-link shrink-0 text-sm">
             ← Investigation
           </Link>
           <span className="text-[#2A3446]" aria-hidden>
@@ -173,48 +174,46 @@ export function ReportsWorkspace(props: Props) {
         </div>
       </header>
 
-      <main className="mx-auto flex max-w-[1440px] flex-col gap-5 px-7 py-6">
-        <section
-          aria-label="What you are filing"
-          className="cz-panel-room grid sm:grid-cols-2 lg:grid-cols-4"
-        >
-          <Kpi
-            eyebrow="Affected release"
-            value={primaryRelease ? releaseShortLabel(primaryRelease) : "—"}
-            sub={`${reportableReleases.length} of ${data.matrix.length} releases`}
-          />
-          <Kpi
-            eyebrow="Units in the EU"
-            value={
-              fleet.hasData ? (
-                <CountUp value={fleet.total} decimals={0} />
-              ) : data.repo ? (
-                "No fleet data"
-              ) : (
-                "—"
-              )
-            }
-            sub={
-              fleet.hasData && fleet.countries.length > 0
-                ? `${fleet.countries.join(", ")} · SIMULATED fleet evidence`
-                : fleet.hasData
-                  ? "SIMULATED fleet evidence"
-                  : data.repo
-                    ? "No fleet data in repo portfolio"
+      <main className="cz-container flex flex-col gap-5 py-6">
+        {(primaryRelease || fleet.hasData || reportable || clocks) && (
+          <section
+            aria-label="What you are filing"
+            className="cz-panel-room grid gap-px sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {primaryRelease && (
+              <Kpi
+                eyebrow="Affected release"
+                value={releaseShortLabel(primaryRelease)}
+                sub={`${reportableReleases.length} of ${data.matrix.length} releases`}
+              />
+            )}
+            {fleet.hasData && (
+              <Kpi
+                eyebrow="Units in the EU"
+                value={<CountUp value={fleet.total} decimals={0} />}
+                sub={
+                  fleet.countries.length > 0
+                    ? `${fleet.countries.join(", ")} · SIMULATED fleet evidence`
                     : "SIMULATED fleet evidence"
-            }
-          />
-          <Kpi
-            eyebrow="Exploitation"
-            value="Known"
-            valueClass="text-[#FFB08F]"
-            sub="KEV · SIMULATED where labelled"
-          />
-          <EarlyWarningKpi clocks={clocks} countdown={countdown} />
-        </section>
+                }
+              />
+            )}
+            {reportable && (
+              <Kpi
+                eyebrow="Exploitation"
+                value="Known"
+                valueClass="text-[#FFB08F]"
+                sub="KEV · SIMULATED where labelled"
+              />
+            )}
+            {clocks && (
+              <EarlyWarningKpi clocks={clocks} countdown={countdown} />
+            )}
+          </section>
+        )}
 
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
-          <section className="cz-panel-room relative overflow-hidden">
+          <section className="cz-panel-room relative overflow-hidden lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:self-start lg:overflow-y-auto">
             <div
               role="tablist"
               aria-label="Report kind"
@@ -396,6 +395,7 @@ export function ReportsWorkspace(props: Props) {
           </aside>
         </div>
       </main>
+      <SiteFooter />
     </div>
   );
 }
@@ -420,14 +420,10 @@ function EarlyWarningKpi({
   return (
     <Kpi
       eyebrow="Early warning due"
-      value={due ? countdown : "—"}
-      sub={
-        due
-          ? new Date(due).toLocaleDateString(undefined, {
-              dateStyle: "medium",
-            })
-          : "Clock not started"
-      }
+      value={countdown}
+      sub={new Date(due!).toLocaleDateString(undefined, {
+        dateStyle: "medium",
+      })}
       glow
     />
   );

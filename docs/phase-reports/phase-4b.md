@@ -50,6 +50,20 @@ Scope: `scripts/record-replay.ts`, `/replay/[scenario]` player, landing replay b
 - Item 11: production `LIVE_MODE` and caps on Vercel.
 - Optional: eliminate Turbopack `code-path` warning (needs a safe change in `lib/tools/code-path.ts` after engine freeze).
 
+## Validation by Claude Code (28 Nov 2026)
+- Scope: only `scripts/record-replay.ts` and `data/replays/.gitkeep` among protected paths (allowed). No new
+  dependencies (`package.json` was committed for the first time, same deps). ✅
+- **Fixed (would break production only):** `next.config.ts` *excluded* `data/code/**` from the serverless bundle, so
+  every Investigator code tool would fail on Vercel; the include list also lacked `data/advisories`,
+  `data/incidents` and `lib/agents/_shared-rules.md` (loaded by every agent). Now all runtime-read paths are
+  included; verified in `.next/server/app/api/runs/[id]/step/route.js.nft.json` (code, supplier note, INC-0007,
+  shared rules, prompts, SBOMs, snapshots all present).
+- **Fixed:** `record-replay.ts` accepted `failed` runs; it now refuses unless the run is finished and its hash chain
+  verifies (`--out` still allows test exports).
+- typecheck ✅ · lint ✅ · tests ✅ 109/109 · build ✅ (2 known `code-path.ts` tracing warnings, harmless now that
+  includes are explicit).
+- Not yet seen in a browser: do it with the first recorded replay.
+
 ## Cost
 
 - Zero LLM calls.

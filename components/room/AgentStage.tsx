@@ -1,6 +1,9 @@
 "use client";
 
-import { AgentFlowRoomSvg } from "@/components/agents/AgentFlowRoomSvg";
+import {
+  AgentFlowRoomSvg,
+  anyMainOrAuditorWorking,
+} from "@/components/agents/AgentFlowRoomSvg";
 import type { AgentOrbState } from "@/lib/shared/agent-ui";
 import { countVerifiedClaims } from "@/lib/shared/room-view";
 import type { ClaimView } from "@/lib/shared/ui-types";
@@ -32,7 +35,7 @@ export function AgentStage({ states, claims, caption, rejections }: Props) {
           auditorCaption={auditorCaption}
         />
       </div>
-      <MotionBar caption={caption} active={states.verifier === "working"} />
+      <MotionBar caption={caption} active={anyMainOrAuditorWorking(states)} />
     </section>
   );
 }

@@ -12,24 +12,28 @@ import {
 
 export const CoordinatorOutputSchema = z.object({
   steps: z.array(PlanStep),
-  rationale: z.string().max(500),
+  rationale: z.string().max(1000),
 });
 export type CoordinatorOutput = z.infer<typeof CoordinatorOutputSchema>;
 
 export const CoordinatorOutputBaseSchema = CoordinatorOutputSchema;
 
+// "No new claims" is a valid answer for a focused re-plan step (live run 28 Nov: Intel omitted `claims` and the
+// run failed), so missing lists default to empty instead of failing validation.
 export const IntelOutputBaseSchema = z.object({
-  claims: z.array(ClaimDraftBase),
-  releaseSummaries: z.array(
-    z.object({
-      releaseId: z.string(),
-      summary: z.string().max(300),
-    }),
-  ),
+  claims: z.array(ClaimDraftBase).default([]),
+  releaseSummaries: z
+    .array(
+      z.object({
+        releaseId: z.string(),
+        summary: z.string().max(600),
+      }),
+    )
+    .default([]),
 });
 
 export const IntelOutputSchema = z.object({
-  claims: z.array(ClaimDraft),
+  claims: z.array(ClaimDraft).default([]),
   releaseSummaries: IntelOutputBaseSchema.shape.releaseSummaries,
 });
 export type IntelOutput = z.infer<typeof IntelOutputSchema>;
@@ -46,10 +50,9 @@ export const InvestigatorOutputSchema = z
   .object({
     claim: ClaimDraft,
   })
-  .refine(
-    (o) => o.claim.type === "EXPOSURE" && o.claim.vex !== undefined,
-    { message: "Investigator must output one EXPOSURE claim with vex" },
-  );
+  .refine((o) => o.claim.type === "EXPOSURE" && o.claim.vex !== undefined, {
+    message: "Investigator must output one EXPOSURE claim with vex",
+  });
 export type InvestigatorOutput = z.infer<typeof InvestigatorOutputSchema>;
 
 export const VerifierOutputBaseSchema = z.object({
@@ -58,7 +61,7 @@ export const VerifierOutputBaseSchema = z.object({
     releaseId: z.string(),
   }),
   targetPurl: z.string(),
-  changeSummary: z.string().max(400),
+  changeSummary: z.string().max(1000),
   verification: Verification,
   openQuestions: z.array(z.string()).default([]),
 });

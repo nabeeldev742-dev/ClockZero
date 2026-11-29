@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClockZero — Investigation room</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#07090F}
+a{color:#9DB8FF}a:hover{color:#C7D6FF}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace}
+.panel{background:rgba(17,22,33,.72);border:1px solid #1F2737;border-radius:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8C98AD}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:7px;font:500 12px 'JetBrains Mono',monospace;border:1px solid #2A3446;color:#C9D3E3;background:rgba(255,255,255,.02);white-space:nowrap}
+.sim{color:#CDB4FF;border-color:rgba(183,148,246,.45);background:rgba(183,148,246,.1)}
+.hot{color:#FFB08F;border-color:rgba(255,122,69,.5);background:rgba(255,122,69,.12)}
+.eng{color:#B5C0D0;border-color:#33405A;background:rgba(148,163,184,.08)}
+.ctl{height:36px;min-width:36px;padding:0 12px;border-radius:9px;border:1px solid #2A3446;background:rgba(255,255,255,.03);color:#E7ECF4;font:500 13px Inter,sans-serif;cursor:pointer}
+.ctl[aria-pressed="true"]{background:#E7ECF4;color:#0B0F17;border-color:#E7ECF4}
+.phase{display:flex;flex-direction:column;gap:8px;flex:1 1 0;min-width:120px}
+.bar{height:4px;border-radius:4px;background:#1F2737}
+.tile{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:14px;border:1px solid #1F2737;background:rgba(10,14,22,.6);text-decoration:none;color:inherit}
+.tile:hover{border-color:#3A4862}
+.status{font:600 13px 'Space Grotesk',sans-serif;letter-spacing:.06em}
+.moment{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:14px;border:1px solid #1F2737;background:rgba(10,14,22,.6)}
+.icon{flex:none;width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center}
+@keyframes pulse{0%{r:22;opacity:.6}100%{r:40;opacity:0}}
+@keyframes flow{to{stroke-dashoffset:-40}}
+.pulse{animation:pulse 1.6s ease-out infinite}
+.flow{stroke-dasharray:4 6;animation:flow 1s linear infinite}
+@media (prefers-reduced-motion: reduce){.pulse,.flow{animation:none}.pulse{opacity:0}}
+</style>
+</helmet>
+<div style="min-height: 1480px; background: #07090F; color: #E7ECF4; font-family: Inter, system-ui, sans-serif">
+
+  <header style="border-bottom: 1px solid #161C28">
+    <div style="max-width: 1440px; margin: 0 auto; padding: 14px 28px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #E7ECF4">
+        <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="#2A3446" stroke-width="3"/><path d="M16 3 a13 13 0 0 1 13 13" fill="none" stroke="#FF7A45" stroke-width="3" stroke-linecap="round"/><circle cx="16" cy="16" r="3" fill="#FF7A45"/></svg>
+        <span style="font: 700 17px 'Space Grotesk', sans-serif">ClockZero</span>
+      </a>
+      <span style="color: #2A3446" aria-hidden="true">/</span>
+      <span style="font: 600 15px 'Space Grotesk', sans-serif">Log4Shell drill</span>
+      <span class="chip">CVE-2021-44228</span>
+      <span class="chip eng">REPLAY</span>
+      <span style="flex-grow: 1"></span>
+      <div role="group" aria-label="Playback" style="display: flex; gap: 6px">
+        <button class="ctl" type="button" aria-label="Pause"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg></button>
+        <button class="ctl" type="button" aria-pressed="false">1×</button>
+        <button class="ctl" type="button" aria-pressed="true">2×</button>
+        <button class="ctl" type="button" aria-pressed="false">4×</button>
+      </div>
+      <a href="Reports.dc.html" class="ctl" style="display: inline-flex; align-items: center; text-decoration: none; background: #FF7A45; color: #140804; border-color: #FF7A45; font-weight: 600">View drafts →</a>
+    </div>
+  </header>
+
+  <main style="max-width: 1440px; margin: 0 auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 20px">
+
+    <nav aria-label="Investigation phases" class="panel" style="padding: 18px 22px; display: flex; gap: 18px; flex-wrap: wrap">
+      <div class="phase"><div class="bar" style="background: #3DDC97"></div><span style="font-size: 14px; font-weight: 600">Plan</span><span class="mono" style="font-size: 12px; color: #8C98AD">✓ 8 steps</span></div>
+      <div class="phase"><div class="bar" style="background: #3DDC97"></div><span style="font-size: 14px; font-weight: 600">Intel</span><span class="mono" style="font-size: 12px; color: #8C98AD">✓ 2 releases hit</span></div>
+      <div class="phase"><div class="bar" style="background: linear-gradient(90deg, #3DDC97 70%, #FF5C6C 70%)"></div><span style="font-size: 14px; font-weight: 600">Audit</span><span class="mono" style="font-size: 12px; color: #FF8A96">1 rejected → re-plan</span></div>
+      <div class="phase"><div class="bar" style="background: #3DDC97"></div><span style="font-size: 14px; font-weight: 600">Investigate</span><span class="mono" style="font-size: 12px; color: #8C98AD">✓ 6 files read</span></div>
+      <div class="phase"><div class="bar" style="background: linear-gradient(90deg, #7AA2FF 55%, #1F2737 55%)"></div><span style="font-size: 14px; font-weight: 600; color: #9DB8FF">Verify</span><span class="mono" style="font-size: 12px; color: #9DB8FF">● in progress</span></div>
+      <div class="phase"><div class="bar"></div><span style="font-size: 14px; font-weight: 600; color: #8C98AD">Report</span><span class="mono" style="font-size: 12px; color: #6B7891">next</span></div>
+    </nav>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 20px; align-items: stretch">
+      <section class="panel" aria-label="Agent stage" style="overflow: hidden; display: flex; flex-direction: column; background: radial-gradient(80% 90% at 55% 45%, rgba(122,162,255,.09), rgba(17,22,33,.72) 70%)">
+        <svg viewBox="0 0 880 330" role="img" aria-label="Agent stage: Coordinator, Intel and Investigator are done; the Verifier is working; Reporting is waiting; the Auditor watches every claim" style="width: 100%; height: auto; display: block; overflow: visible">
+          <defs>
+            <radialGradient id="iHi" cx="30%" cy="22%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".24"/><stop offset=".45" stop-color="#fff" stop-opacity=".05"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+            <radialGradient id="iG" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="#3DDC97" stop-opacity=".45"/><stop offset="1" stop-color="#3DDC97" stop-opacity="0"/></radialGradient>
+            <radialGradient id="iB" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="#7AA2FF" stop-opacity=".9"/><stop offset="1" stop-color="#7AA2FF" stop-opacity="0"/></radialGradient>
+            <radialGradient id="iR" cx="50%" cy="62%" r="60%"><stop offset="0" stop-color="#FF5C6C" stop-opacity=".5"/><stop offset="1" stop-color="#FF5C6C" stop-opacity="0"/></radialGradient>
+            <radialGradient id="iGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7AA2FF" stop-opacity=".35"/><stop offset="1" stop-color="#7AA2FF" stop-opacity="0"/></radialGradient>
+            <path id="v1" d="M440 230 H 590"/>
+          </defs>
+          <g fill="none" stroke="#232C3D" stroke-width="1.5">
+            <path d="M96 230 H 224"/><path d="M276 230 H 384"/><path d="M440 230 H 590"/><path d="M650 230 H 784"/>
+            <path d="M410 204 C 410 150, 432 116, 444 104" stroke="#FF5C6C" stroke-opacity=".3"/>
+            <path d="M620 204 C 610 150, 490 110, 474 100" stroke="#FF5C6C" stroke-opacity=".3"/>
+          </g>
+          <use href="#v1" fill="none" stroke="#7AA2FF" stroke-width="2" class="flow"/>
+          <circle r="5" fill="#C7D6FF"><animateMotion dur="1.8s" repeatCount="indefinite"><mpath href="#v1"/></animateMotion></circle>
+
+          <g>
+            <g transform="translate(43 203) scale(.41)"><circle cx="66" cy="66" r="58" fill="none" stroke="#6BE8B2" stroke-opacity=".35" stroke-width="2"/><circle cx="66" cy="8" r="5" fill="#6BE8B2" fill-opacity=".6"/></g>
+            <circle cx="70" cy="230" r="18" fill="#0E131D"/><circle cx="70" cy="230" r="18" fill="url(#iG)"/><circle cx="70" cy="230" r="18" fill="url(#iHi)" stroke="#fff" stroke-opacity=".14"/>
+            <path d="M63 230l5 5 9-9" stroke="#6BE8B2" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g>
+            <g transform="translate(223 203) scale(.41)"><circle cx="66" cy="66" r="57" fill="none" stroke="#6BE8B2" stroke-opacity=".4" stroke-width="6" stroke-dasharray="1.2 13.7"/></g>
+            <circle cx="250" cy="230" r="18" fill="#0E131D"/><circle cx="250" cy="230" r="18" fill="url(#iG)"/><circle cx="250" cy="230" r="18" fill="url(#iHi)" stroke="#fff" stroke-opacity=".14"/>
+            <path d="M243 230l5 5 9-9" stroke="#6BE8B2" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g>
+            <g transform="translate(383 203) scale(.41)"><path d="M8 30V8h22M102 8h22v22M124 102v22h-22M30 124H8v-22" fill="none" stroke="#6BE8B2" stroke-opacity=".5" stroke-width="3.5" stroke-linecap="round"/></g>
+            <circle cx="410" cy="230" r="18" fill="#0E131D"/><circle cx="410" cy="230" r="18" fill="url(#iG)"/><circle cx="410" cy="230" r="18" fill="url(#iHi)" stroke="#fff" stroke-opacity=".14"/>
+            <path d="M403 230l5 5 9-9" stroke="#6BE8B2" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+          <g>
+            <circle cx="620" cy="230" r="70" fill="url(#iGlow)"/>
+            <g transform="translate(575 185) scale(.68)"><circle cx="66" cy="66" r="57" fill="none" stroke="#6BE8B2" stroke-opacity=".7" stroke-width="1.5"/><circle cx="66" cy="66" r="62" fill="none" stroke="#6BE8B2" stroke-opacity=".25"/><g><animateTransform attributeName="transform" type="rotate" from="0 66 66" to="360 66 66" dur="3s" repeatCount="indefinite"/><circle cx="66" cy="9" r="4" fill="#0E131D" stroke="#6BE8B2" stroke-width="1.5"/></g></g>
+            <circle cx="620" cy="230" r="28" fill="#0E131D"/><circle cx="620" cy="230" r="28" fill="url(#iB)"/><circle cx="620" cy="230" r="28" fill="url(#iHi)" stroke="#fff" stroke-opacity=".2"/>
+            <g transform="translate(608 218)" fill="none" stroke="#E7ECF4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/></g>
+          </g>
+          <g opacity=".55">
+            <circle cx="810" cy="230" r="18" fill="#0E131D" stroke="#33405A"/>
+            <g transform="translate(799 219) scale(.9)" fill="none" stroke="#6B7891" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/></g>
+          </g>
+          <g>
+            <g transform="translate(427 57) scale(.41)"><circle cx="66" cy="66" r="56" fill="none" stroke="#FF8A96" stroke-opacity=".65" stroke-width="2.5"/><path d="M66 2v13M66 117v13M2 66h13M117 66h13" stroke="#FF8A96" stroke-width="4" stroke-linecap="round"/></g>
+            <circle cx="454" cy="84" r="18" fill="#0E131D"/><circle cx="454" cy="84" r="18" fill="url(#iR)"/><circle cx="454" cy="84" r="18" fill="url(#iHi)" stroke="#fff" stroke-opacity=".14"/>
+            <g transform="translate(445 75) scale(.75)" fill="none" stroke="#FF8A96" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/></g>
+          </g>
+          <g font-family="Space Grotesk" font-weight="600" font-size="14" text-anchor="middle">
+            <text x="70" y="282" fill="#B6C1D3">Coordinator</text><text x="250" y="282" fill="#B6C1D3">Intel</text><text x="410" y="282" fill="#B6C1D3">Investigator</text>
+            <text x="620" y="292" fill="#E7ECF4">Verifier</text><text x="810" y="282" fill="#6B7891">Reporting</text>
+            <text x="500" y="80" text-anchor="start" fill="#FF8A96">Auditor</text>
+          </g>
+          <text x="500" y="98" fill="#8C98AD" font-family="Inter" font-size="12">1 claim sent back · 14 verified</text>
+        </svg>
+        <div style="margin-top: auto; padding: 16px 22px; border-top: 1px solid #1A2130; display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+          <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #7AA2FF; box-shadow: 0 0 10px #7AA2FF"></span>
+          <span style="font-size: 15px"><b>Verifier</b> is rescanning <span class="mono" style="color: #9DB8FF">log4j-core 2.17.1</span> against the advisory</span>
+          <span style="flex-grow: 1"></span>
+          <button type="button" class="ctl">2D</button><button type="button" class="ctl" aria-pressed="true">3D</button>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="CRA clock" style="overflow: hidden; border-color: rgba(255,122,69,.45); display: flex; flex-direction: column; background: radial-gradient(120% 70% at 50% 0%, rgba(255,122,69,.14), rgba(17,22,33,.72) 70%)">
+        <div style="padding: 22px; display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center">
+          <span class="eyebrow">Early warning due in</span>
+          <span style="font: 600 58px 'Space Grotesk', sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums">23:41:18</span>
+          <span class="mono" style="font-size: 12px; color: #B6C1D3">29 Nov · 17:16 UTC · 22:16 PKT</span>
+        </div>
+        <div style="padding: 0 22px 22px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+          <div style="padding: 12px; border-radius: 12px; border: 1px solid #1F2737; background: rgba(10,14,22,.6)"><span class="eyebrow">Notification</span><div class="mono" style="font-size: 14px; margin-top: 6px">01 Dec · 72 h</div></div>
+          <div style="padding: 12px; border-radius: 12px; border: 1px solid #1F2737; background: rgba(10,14,22,.6)"><span class="eyebrow">Final report</span><div class="mono" style="font-size: 14px; margin-top: 6px">12 Dec</div></div>
+        </div>
+        <button type="button" class="ctl" style="margin: auto 22px 22px; height: 44px">Confirm awareness time</button>
+      </section>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start">
+      <section class="panel" aria-label="Portfolio" style="padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font: 600 17px 'Space Grotesk', sans-serif">Portfolio</h2><span style="font-size: 13px; color: #8C98AD">1 reportable · 1 contested · 4 clear</span></div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <a class="tile" href="#" style="border-color: rgba(255,122,69,.6); background: rgba(255,122,69,.08); box-shadow: 0 0 30px -10px rgba(255,122,69,.6)">
+            <span style="font: 600 15px 'Space Grotesk'">Gateway 3.1</span>
+            <span class="status" style="color: #FFB08F">● REPORTABLE</span>
+            <span style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip hot">affected</span><span class="chip sim">incident</span></span>
+            <span class="mono" style="font-size: 12px; color: #8C98AD">3,850 devices · 5 countries</span>
+          </a>
+          <a class="tile" href="#" style="border-color: rgba(245,184,74,.5)">
+            <span style="font: 600 15px 'Space Grotesk'">ServiceTool 1.4</span>
+            <span class="status" style="color: #F7C66B">◆ CONTESTED</span>
+            <span style="display: flex; gap: 6px; flex-wrap: wrap"><span class="chip">mitigated in build</span></span>
+            <span class="mono" style="font-size: 12px; color: #8C98AD">355 installs · legal sign-off</span>
+          </a>
+          <a class="tile" href="#"><span style="font: 600 15px 'Space Grotesk'">Gateway 3.2</span><span class="status" style="color: #6BE8B2">✓ CLEAR</span><span class="mono" style="font-size: 12px; color: #8C98AD">fixed · log4j 2.17.1</span></a>
+          <a class="tile" href="#"><span style="font: 600 15px 'Space Grotesk'">ServiceTool 1.5</span><span class="status" style="color: #6BE8B2">✓ CLEAR</span><span class="mono" style="font-size: 12px; color: #8C98AD">no Log4j</span></a>
+          <a class="tile" href="#"><span style="font: 600 15px 'Space Grotesk'">Portal 2.0</span><span class="status" style="color: #6BE8B2">✓ CLEAR</span><span class="mono" style="font-size: 12px; color: #8C98AD">no Log4j</span></a>
+          <a class="tile" href="#"><span style="font: 600 15px 'Space Grotesk'">Portal 2.1</span><span class="status" style="color: #6BE8B2">✓ CLEAR</span><span class="mono" style="font-size: 12px; color: #8C98AD">no Log4j</span></a>
+        </div>
+      </section>
+
+      <section class="panel" aria-label="Key moments" style="padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font: 600 17px 'Space Grotesk', sans-serif">Key moments</h2><a href="#" style="font-size: 13px; text-decoration: none">All 198 events →</a></div>
+        <div class="moment">
+          <span class="icon" style="background: rgba(122,162,255,.12); border: 1px solid rgba(122,162,255,.35); color: #9DB8FF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 6l-5 6 5 6M16 6l5 6-5 6"/></svg></span>
+          <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><strong style="font-size: 14px">Supplier claim overruled by code</strong><span style="font-size: 13px; color: #B6C1D3">Prod config logs at INFO — "logging disabled" is false.</span><a href="#" style="font-size: 13px; text-decoration: none">See the 3 lines →</a></div>
+        </div>
+        <div class="moment" style="border-color: rgba(183,148,246,.4); background: rgba(183,148,246,.06)">
+          <span class="icon" style="background: rgba(183,148,246,.14); border: 1px solid rgba(183,148,246,.45); color: #CDB4FF"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 8v5M12 16.5v.5M10.3 3.9L2.5 18a2 2 0 001.7 3h15.6a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/></svg></span>
+          <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><span style="display: flex; gap: 8px; align-items: center"><strong style="font-size: 14px">Incident on gateway 3.1</strong><span class="chip sim">SIMULATED</span></span><span style="font-size: 13px; color: #B6C1D3">Outbound LDAP from a device in Rotterdam.</span></div>
+        </div>
+        <div class="moment" style="border-color: rgba(255,92,108,.45); background: rgba(255,92,108,.06)">
+          <span class="icon" style="background: rgba(255,92,108,.14); border: 1px solid rgba(255,92,108,.45); color: #FF8A96"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 9l6 6M15 9l-6 6"/></svg></span>
+          <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><strong style="font-size: 14px">Auditor rejected a claim</strong><span style="font-size: 13px; color: #B6C1D3">Fix range not proven by evidence → sent back.</span><a href="#" style="font-size: 13px; color: #FF8A96; text-decoration: none">Why →</a></div>
+        </div>
+        <div class="moment" style="border-color: rgba(255,122,69,.45); background: rgba(255,122,69,.06)">
+          <span class="icon" style="background: rgba(255,122,69,.14); border: 1px solid rgba(255,122,69,.5); color: #FFB08F"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg></span>
+          <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><strong style="font-size: 14px">24-hour clock started</strong><span style="font-size: 13px; color: #B6C1D3">Decision table, rule 2: exploited + affected.</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer style="border-top: 1px solid #161C28; padding: 16px 28px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: #8C98AD">
+    <span>REPLAY of a real run · $0.39 · audit trail verified</span>
+    <span>Drafts, not legal advice. Nordwerk and INC-0007 are fictional.</span>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1480}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -120,15 +120,16 @@ export function ClockCard({
         </span>
       </div>
       <div className="grid grid-cols-2 gap-2.5 px-6 pb-4">
-        <div className="rounded-xl border border-[#1F2737] bg-[rgba(10,14,22,.6)] p-3">
+        <div className="flex min-h-[4.5rem] flex-col justify-between rounded-xl border border-[#1F2737] bg-[rgba(10,14,22,.6)] p-3">
           <span className="cz-eyebrow">Notification</span>
-          <p className="mt-1.5 font-mono text-sm">
-            {fmtUtcLocal(clocks.deadlines.notificationDue).utc.slice(0, 10)} · 72 h
+          <p className="mt-1.5 whitespace-nowrap font-mono text-xs sm:text-sm">
+            {fmtUtcLocal(clocks.deadlines.notificationDue).utc.slice(0, 10)} · 72
+            h
           </p>
         </div>
-        <div className="rounded-xl border border-[#1F2737] bg-[rgba(10,14,22,.6)] p-3">
+        <div className="flex min-h-[4.5rem] flex-col justify-between rounded-xl border border-[#1F2737] bg-[rgba(10,14,22,.6)] p-3">
           <span className="cz-eyebrow">Final report</span>
-          <p className="mt-1.5 font-mono text-sm">
+          <p className="mt-1.5 whitespace-nowrap font-mono text-xs sm:text-sm">
             {clocks.deadlines.finalReportDue
               ? fmtUtcLocal(clocks.deadlines.finalReportDue).utc.slice(0, 10)
               : "—"}
