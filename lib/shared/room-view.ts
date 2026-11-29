@@ -2,6 +2,7 @@ import type { AgentOrbId, AgentOrbState } from "./agent-ui";
 import { chainAgentToOrb } from "./agent-ui";
 
 import type { ChainEvent } from "./events";
+import type { VexStatus } from "./schemas";
 import { fleetUnitsForReleases } from "./fleet-display";
 import type {
   ApiEventsPayload,
@@ -51,6 +52,7 @@ export type KeyMomentView = {
   tone: "blue" | "simulated" | "rejected" | "clock";
   evidenceIds: string[];
   claimId?: string;
+  evidenceLinkLabel?: string;
 };
 
 export type ReportSentenceSection = "finding" | "exploitation" | "impact";
@@ -287,7 +289,8 @@ export function buildPortfolioTiles(
     const title = `${product.charAt(0).toUpperCase()}${product.slice(1)} ${ver}`;
     const fleet = fleetUnitsForReleases(evidence, [cell.releaseId]);
     const chips: PortfolioTileView["chips"] = [];
-    if (cell.vex) chips.push({ label: String(cell.vex).toLowerCase(), tone: "hot" });
+    const vexChip = humanVexChip(cell.vex, cell.rationale, status);
+    if (vexChip) chips.push(vexChip);
     if (cell.severeIncidentFlag) chips.push({ label: "incident", tone: "sim" });
     if (d?.decision === "NOT_REPORTABLE_CONTESTED") {
       chips.push({ label: "contested" });
@@ -301,8 +304,10 @@ export function buildPortfolioTiles(
       subtitle = fleet > 0 ? `${fleet.toLocaleString()} devices` : subtitle;
     } else if (status === "CONTESTED") {
       borderClass = "border-[rgba(245,184,74,.5)]";
-    } else {
-      subtitle = cell.vex === "not_affected" ? "no exposure path" : subtitle;
+    } else if (cell.vex === "fixed") {
+      subtitle = "fixed";
+    } else if (cell.vex === "not_affected") {
+      subtitle = "no exposure path";
     }
 
     return {
@@ -348,16 +353,22 @@ export function buildKeyMoments(payload: ApiEventsPayload): KeyMomentView[] {
   }
 
   const rejected = payload.events.find(
-    (e) => e.kind === "audit.verdict" && e.payload.verdict === "rejected",
+    (e) =>
+      e.kind === "audit.verdict" &&
+      (e.payload.verdict === "rejected" ||
+        e.payload.verdict === "needs_more_evidence"),
   );
   if (rejected) {
+    const claimId = String(rejected.payload.targetId ?? "");
+    const claim = payload.claims.find((c) => c.id === claimId);
     moments.push({
       id: "rejection",
       title: "Auditor rejected a claim",
       body: String(rejected.payload.reason ?? "Evidence gap — sent back for follow-up."),
       tone: "rejected",
-      evidenceIds: [],
-      claimId: String(rejected.payload.targetId ?? ""),
+      evidenceIds: claim?.evidenceIds ?? [],
+      claimId,
+      evidenceLinkLabel: "Why →",
     });
   }
 
@@ -410,4 +421,30 @@ export function countVerifiedClaims(claims: ClaimView[]): number {
 
 export function stageAgentIds(): AgentOrbId[] {
   return STAGE_AGENTS;
+}
+
+function humanVexChip(
+  vex: VexStatus | null,
+  rationale: string | null,
+  status: PortfolioTileView["status"],
+): PortfolioTileView["chips"][number] | null {
+  if (!vex) return null;
+  const rat = (rationale ?? "").toLowerCase();
+  if (vex === "affected") {
+    return {
+      label: "affected",
+      tone: status === "REPORTABLE" ? "hot" : "default",
+    };
+  }
+  if (vex === "fixed") {
+    return { label: "fixed" };
+  }
+  if (vex === "not_affected") {
+    const label =
+      rat.includes("not present") || rat.includes("component")
+        ? "not affected · component not present"
+        : "not affected · mitigated in build";
+    return { label };
+  }
+  return { label: "under investigation" };
 }

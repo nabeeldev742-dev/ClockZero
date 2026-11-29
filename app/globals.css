@@ -265,6 +265,10 @@ body {
   outline-offset: 2px;
 }
 
+.cz-no-motion .flow-dash {
+  animation: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .orb-halo-spin,
   .orb-halo-sweep,

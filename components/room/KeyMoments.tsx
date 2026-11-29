@@ -45,7 +45,7 @@ export function KeyMoments({
                 className="cz-link text-left text-sm"
                 onClick={() => onOpenEvidence(m.evidenceIds)}
               >
-                See evidence →
+                {m.evidenceLinkLabel ?? "See evidence →"}
               </button>
             )}
           </div>

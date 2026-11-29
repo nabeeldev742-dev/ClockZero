@@ -6,10 +6,13 @@ import { useEffect, useState } from "react";
 
 import { ClockZeroLogo } from "@/components/ui/ClockZeroLogo";
 
+import { DAILY_LIVE_RUNS_PER_IP } from "@/lib/shared/live-runs";
+
 import { AgentFlowStage } from "./AgentFlowStage";
 import { HeroCountdown } from "./HeroCountdown";
+import { RepoInvestigateSection } from "./RepoInvestigateSection";
 
-type Health = { liveMode?: boolean };
+type Health = { liveMode?: boolean; liveRunsLeft?: number };
 
 export function LandingPage() {
   const router = useRouter();
@@ -54,10 +57,10 @@ export function LandingPage() {
   const liveOff = health?.liveMode !== true;
 
   return (
-    <div className="cz-shell overflow-hidden">
+    <div className="cz-shell relative overflow-hidden">
       <div
         aria-hidden
-        className="pointer-events-none absolute right-[6%] top-[100px] h-[780px] w-[780px] rounded-full bg-[radial-gradient(circle,rgba(255,122,69,.16)_0%,rgba(255,122,69,.04)_38%,transparent_70%)]"
+        className="pointer-events-none fixed right-[6%] top-[100px] z-0 h-[780px] w-[780px] rounded-full bg-[radial-gradient(circle,rgba(255,122,69,.16)_0%,rgba(255,122,69,.04)_38%,transparent_70%)]"
       />
 
       <header className="relative mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-8 py-7">
@@ -74,6 +77,19 @@ export function LandingPage() {
           <Link href="/about" className="text-cz-secondary hover:text-white">
             About
           </Link>
+          <a
+            href="https://github.com"
+            className="text-cz-secondary hover:text-white"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+          {health?.liveMode && health.liveRunsLeft !== undefined && (
+            <span className="cz-chip font-mono text-xs text-cz-muted">
+              Live runs today: {health.liveRunsLeft} left
+            </span>
+          )}
         </nav>
       </header>
 
@@ -93,7 +109,7 @@ export function LandingPage() {
             other&apos;s evidence, and tell you which releases are affected —
             and what to file.
           </p>
-          <div className="flex flex-wrap gap-3.5">
+          <div className="flex flex-col flex-wrap gap-3.5 lg:flex-row lg:flex-nowrap">
             <ReplayCta
               primary
               label="Run the Log4Shell drill"
@@ -166,6 +182,14 @@ export function LandingPage() {
         </div>
         <AgentFlowStage />
       </section>
+
+      <RepoInvestigateSection
+        liveMode={health?.liveMode === true}
+        liveRunsLeft={
+          health?.liveRunsLeft ??
+          (health?.liveMode ? DAILY_LIVE_RUNS_PER_IP : null)
+        }
+      />
 
       <footer className="relative border-t border-[#141A25] px-8 py-7 text-center text-sm text-cz-muted">
         Nordwerk Heizsysteme GmbH and all incidents are fictional and labelled
