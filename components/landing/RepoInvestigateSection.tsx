@@ -30,10 +30,8 @@ const SUGGESTED_REPOS: { label: string; repoUrl: string }[] = [
     label: "Node.js systeminformation",
     repoUrl: "https://github.com/ForbiddenProgrammer/CVE-2021-21315-PoC",
   },
-  {
-    label: "ActiveMQ client (Maven)",
-    repoUrl: "https://github.com/trganda/ActiveMQ-RCE",
-  },
+  // ActiveMQ-RCE removed 29 Nov: it is an exploit tool, not an application; the model declines to analyse its
+  // payload code (empty answers), so the Investigator step is skipped. Suggest real vulnerable apps only.
   {
     label: "Spring PetClinic (real project)",
     repoUrl: "https://github.com/spring-projects/spring-petclinic/tree/d381fb6",
