@@ -59,9 +59,24 @@ function githubHeaders(): Record<string, string> {
     Accept: "application/vnd.github+json",
     "User-Agent": "ClockZero",
   };
-  const token = process.env.GITHUB_TOKEN;
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const token = process.env.GITHUB_TOKEN?.trim();
+  if (token && !tokenRejected) headers.Authorization = `Bearer ${token}`;
   return headers;
+}
+
+/**
+ * Set when GitHub answers 401 to our token (bad, expired or mis-pasted GITHUB_TOKEN). Public repos still work
+ * unauthenticated (60 req/h instead of 5000), so we drop the token instead of failing every scan.
+ * First production deploy 29 Nov: every scan failed instantly with "GitHub upstream error".
+ */
+let tokenRejected = false;
+
+/** On 401 with a token: stop sending the token for this process and report that a retry is worthwhile. */
+function rejectTokenOn401(status: number): boolean {
+  if (status !== 401 || tokenRejected || !process.env.GITHUB_TOKEN?.trim()) return false;
+  tokenRejected = true;
+  console.warn("GITHUB_TOKEN rejected by GitHub (401); continuing without it for public repos.");
+  return true;
 }
 
 async function fetchJson<T>(
@@ -79,6 +94,9 @@ async function fetchJson<T>(
     });
     if (res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0") {
       throw new GithubRepoError("rate_limited", "GitHub rate limit exceeded");
+    }
+    if (rejectTokenOn401(res.status)) {
+      return fetchJson(fetchFn, url, schema, retry);
     }
     if (res.status === 404) {
       throw new GithubRepoError("not_found", "Repository not found");
@@ -120,6 +138,9 @@ async function fetchBuffer(
       headers: githubHeaders(),
       signal: controller.signal,
     });
+    if (rejectTokenOn401(res.status)) {
+      return fetchBuffer(fetchFn, url, retry);
+    }
     if (res.status === 404) {
       throw new GithubRepoError("not_found", "Resource not found");
     }

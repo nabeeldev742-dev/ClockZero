@@ -21,7 +21,7 @@ export function mapGithubError(err: GithubRepoError): {
     rate_limited: "GitHub rate limit exceeded",
     not_found: "Repository not found",
     invalid_input: "Invalid repository URL",
-    upstream: "GitHub upstream error",
+    upstream: `GitHub upstream error (${err.message})`,
     archived_ok: "Repository is archived",
   };
   return {
