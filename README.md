@@ -10,7 +10,6 @@ evidence**, and **draft the reports** the law requires — and a person approves
 |---|---|
 | **Live app** | https://clock-zero.vercel.app |
 | **Presentation** | [`docs/presentation/ClockZero-AgentAThon-2026.pdf`](docs/presentation/ClockZero-AgentAThon-2026.pdf) |
-| **Demo video** | _link added at submission_ |
 | **Built for** | SSI Agent-A-Thon 2026 |
 
 ---
