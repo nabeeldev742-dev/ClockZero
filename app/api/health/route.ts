@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/lib/infra/db/client";
 import { usage } from "@/lib/infra/db/schema";
 import { hashClientIp } from "@/lib/infra/ratelimit";
-import { DAILY_LIVE_RUNS_PER_IP } from "@/lib/shared/live-runs";
+import { dailyLiveRunsPerIpCap } from "@/lib/shared/live-runs";
 
 export const runtime = "nodejs";
 
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       .where(and(eq(usage.day, day), eq(usage.ipHash, ipHash)))
       .limit(1);
     const used = rows[0]?.liveRuns ?? 0;
-    liveRunsLeft = Math.max(0, DAILY_LIVE_RUNS_PER_IP - used);
+    liveRunsLeft = Math.max(0, dailyLiveRunsPerIpCap() - used);
   }
 
   return NextResponse.json({

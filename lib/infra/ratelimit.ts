@@ -5,8 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 
 import { getDb } from "@/lib/infra/db/client";
 import { usage } from "@/lib/infra/db/schema";
-
-const DAILY_LIVE_RUNS_PER_IP = 3;
+import { dailyLiveRunsPerIpCap } from "@/lib/shared/live-runs";
 
 function utcDay(): string {
   return new Date().toISOString().slice(0, 10);
@@ -43,5 +42,5 @@ export async function liveRunAllowed(ipHash: string): Promise<boolean> {
     .where(and(eq(usage.day, day), eq(usage.ipHash, ipHash)))
     .limit(1);
   const current = rows[0]?.liveRuns ?? 0;
-  return current < DAILY_LIVE_RUNS_PER_IP;
+  return current < dailyLiveRunsPerIpCap();
 }

@@ -37,18 +37,9 @@ export async function apiCreateRun(
   if (body.mode === "live" && !liveModeOn()) {
     return { error: { code: "live_off", message: "LIVE_MODE is off" }, status: 503 as const };
   }
-  if (body.mode === "live") {
-    const ipHash = hashClientIp(body.clientIp);
-    if (!(await liveRunAllowed(ipHash))) {
-      return {
-        error: { code: "rate_limited", message: "Daily live run limit reached" },
-        status: 429 as const,
-      };
-    }
-    await incrementLiveRun(ipHash);
-  }
-
   const repo = getRunRepository();
+  const ipHash =
+    body.mode === "live" ? hashClientIp(body.clientIp) : null;
 
   if ("repoUrl" in body) {
     const result = await createRepoInvestigationRun(repo, {
@@ -70,11 +61,33 @@ export async function apiCreateRun(
             : 400;
       return { error: result.error, status: status as 400 | 429 };
     }
+    if (body.mode === "live" && ipHash && !result.cached) {
+      if (!(await liveRunAllowed(ipHash))) {
+        return {
+          error: {
+            code: "rate_limited",
+            message: "Daily live run limit reached",
+          },
+          status: 429 as const,
+        };
+      }
+      await incrementLiveRun(ipHash);
+    }
     return {
       runId: result.runId,
       cached: result.cached,
       status: 201 as const,
     };
+  }
+
+  if (body.mode === "live" && ipHash) {
+    if (!(await liveRunAllowed(ipHash))) {
+      return {
+        error: { code: "rate_limited", message: "Daily live run limit reached" },
+        status: 429 as const,
+      };
+    }
+    await incrementLiveRun(ipHash);
   }
 
   const run = await createInvestigationRun(repo, {
