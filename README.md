@@ -2,94 +2,150 @@
 
 **Every second counts. Every claim needs proof.**
 
-Evidence-driven incident desk for the EU Cyber Resilience Act (CRA): agents investigate a fictional portfolio (Nordwerk Heizsysteme GmbH), cite evidence, and draft reports for human approval. The **reporting decision table** is deterministic code (`lib/domain/decision.ts`); models gather and phrase evidence.
+ClockZero is an AI incident desk for the **EU Cyber Resilience Act (CRA)**. When a vulnerability in a product is
+actively exploited, six AI agents find out **which product releases are really affected**, **prove it with
+evidence**, and **draft the reports** the law requires — and a person approves before anything is sent.
 
 | | |
 |---|---|
-| **Live demo URL** | TBD |
-| **Demo video** | TBD |
+| **Live app** | https://clock-zero.vercel.app |
+| **Presentation** | [`docs/presentation/ClockZero-AgentAThon-2026.pdf`](docs/presentation/ClockZero-AgentAThon-2026.pdf) · [PowerPoint](docs/presentation/ClockZero-AgentAThon-2026.pptx) |
+| **Demo video** | _link added at submission_ |
+| **Built for** | SSI Agent-A-Thon 2026 |
 
-## Try it (judge)
+---
 
-1. **Replay (no LLM):** `/` → **Run the Log4Shell drill** or **non-exploited alert** when `data/replays/<scenario>.json` exists (else “Recording coming soon”).
-2. **Live:** requires `LIVE_MODE=on` and gateway env on the server; landing **Run live** → `POST /api/runs` → `/runs/<id>`.
+## The problem
 
-## Run locally
+- **The law.** The EU Cyber Resilience Act ([Regulation (EU) 2024/2847](https://eur-lex.europa.eu/eli/reg/2024/2847/oj))
+  applies to every company that sells software or connected devices in the EU. From **11 September 2026**, if hackers
+  are actively using a weakness in your product, you must report it.
+- **The deadlines.** A first warning within **24 hours**, a full report within **72 hours**, a final report within
+  **14 days** after the fix. Fines go up to **€15M or 2.5% of worldwide yearly revenue**.
+- **The hard part.** Scanners list hundreds of known issues. The law asks something harder: *is this release really
+  affected, and can you prove it?* In our own tests, one small app had **178** known issues but only **8** were being
+  exploited; a product shipped a vulnerable library but its build removed the risky class; a "fixed" commit was fixed
+  in one build file and still vulnerable in the other. Today experts check this by hand, while the clock runs.
 
-1. Copy `.env.example` → `.env.local` and set:
-   - `DATABASE_URL` (Neon Postgres)
-   - `LITELLM_API_KEY`, `LITELLM_BASE_URL`
-   - Optional: `LIVE_MODE`, `SPEND_CAP_USD`, `LIVE_RUNS_PER_IP_PER_DAY`, `LIVE_RUNS_PER_DAY` (see `.env.example`)
-2. `npm install`
-3. `npm run db:migrate` → `npm run db:seed`
-4. `npx tsx scripts/smoke.ts` (one cheap call per model; costs money)
-5. `npx tsx scripts/run.ts --scenario log4shell --assert` (full live run + golden checks; costs money)
-6. `npm run dev` → http://localhost:3000
+## What ClockZero does
 
-Quality gates: `npm run typecheck && npm run lint && npm test` (test count on final `main`: **TBD**). `npm test` uses fixtures only — no real LLM.
+1. **Scan a repo — free, no AI, seconds.** Paste a public GitHub link (or pick a suggested repo). ClockZero reads the
+   build files, resolves every dependency version (including indirect ones), and checks them against
+   [OSV](https://osv.dev) and CISA's list of actively exploited vulnerabilities. You see each exploited CVE with the
+   exact `file:line`. No CVE needs to be typed in.
+2. **Investigate — six agents.** Pick a vulnerability and click *Investigate*. The agents gather facts, read the
+   actual code path, double-check each other, and every claim must cite evidence a tool returned.
+3. **Approve — reports ready to send.** Code applies the CRA rules and deadlines. You get the 24 h early warning, the
+   72 h notification, a customer advisory, a **CSAF 2.0 VEX** file, an **evidence pack**, and an **ENISA form** view
+   with every field ready to paste into ENISA's Single Reporting Platform. A person approves and submits.
 
-**Scripts:** `smoke.ts`, `probe.ts`, `seed.ts`, `fetch-snapshots.ts`, `run.ts` (`--scenario`, `--assert`; gateway budget before/after; **$2** hard stop per run; stops on first failed step; retries transient DB errors), `last-run.ts`, `inspect-run.ts`, `check-db.ts`, `check-db-idle.ts`, `record-replay.ts` (refuses unfinished runs or broken hash chains unless `--out`), `check-secrets.sh`. Replays: **`record-replay.ts` only** (no `run.ts --record`).
+## Try it (for judges)
 
-## Architecture (overview)
+| What | Where | Cost |
+|---|---|---|
+| **Watch a full investigation** (recorded drill: fictional manufacturer, 6 releases, a customer incident mid-run) | Landing → *Watch a recorded drill*, or `/replay/log4shell` | Free |
+| **"No false alarm" drill** (a vulnerability nobody exploits starts no clock) | `/replay/no-false-alarm` | Free |
+| **Scan a real repo** | Landing → *Scan a GitHub repo* → pick a suggested repo → *Scan repository* | Free |
+| **Run a live investigation** | After a scan → pick a CVE → *Investigate with 6 agents* (~5 min) | ~$0.30 of AI |
+
+Tips: on the investigation page, **click any agent** to see what it checked and concluded; on the reports page,
+**click any sentence** to see its proof, and open the **ENISA form** tab.
+
+Suggested repos (verified): Log4Shell app (Gradle), React2Shell in a Next.js 16 app, Struts 2 (Maven), Node.js
+systeminformation, Spring PetClinic.
+
+## The six agents
+
+| Agent | Job |
+|---|---|
+| **Coordinator** | Plans the investigation; re-plans when the Auditor sends work back |
+| **Intel** | Gathers facts: bills of materials, OSV, CISA KEV, EUVD, EPSS, fleet, incidents |
+| **Investigator** | Reads the source and build files: does attacker input reach the vulnerable code? |
+| **Verifier** | Re-checks the verdict independently and confirms the fix |
+| **Auditor** | Sees only claims and the evidence they cite — accepts, rejects, or asks for more |
+| **Reporting** | Drafts the reports sentence by sentence, each sentence linked to verified claims |
+
+Between them sits **deterministic code**: the CRA decision table (`lib/domain/decision.ts`) and the deadline clock.
+The legal decision is never an AI opinion.
 
 ```mermaid
 flowchart LR
-  A[Alert: CVE] --> C[Coordinator]
-  C --> I[Intel Analyst]
-  I --> X[Exposure Investigator]
-  X --> AU{Auditor}
-  AU -- rejected --> C
-  N[New evidence: SIMULATED incident] --> C
-  AU -- accepted --> V[Remediation Verifier]
-  V --> R[Reporting Officer]
-  R -. drafts audited .-> AU
-  R --> H[Human approval]
-  H --> O[Drafts + CSAF VEX]
+  S[Scan repo<br/>free, no AI] --> C[Coordinator]
+  C --> I[Intel]
+  I --> X[Investigator]
+  X --> V[Verifier]
+  V --> R[Reporting]
+  R --> H[Human approves]
+  AU{Auditor} -. checks every claim .- I
+  AU -. checks every claim .- X
+  AU -. checks every report sentence .- R
+  AU -- sent back --> C
+  D[[CRA decision table<br/>in code]] --> R
 ```
 
-Browser → `app/api/*` → `lib/engine` → agents + tools + domain. UI and components call APIs or `/api/replays/*` only (ESLint blocks engine/infra/tools/agents imports). Details: [docs/architecture.md](docs/architecture.md).
+## Why you can trust it
 
-## Agents (summary)
+- **Evidence levels E1–E4:** component present → actively exploited → code path reachable → incident in your product.
+- **Claims must cite tool evidence** — never model memory. The Auditor rejects anything not proven.
+- **Never guesses:** if a dependency version can't be resolved, ClockZero says *"absence not proven"*.
+- **Tamper-evident:** every event is hash-chained; the evidence pack lets anyone verify the history.
+- **A person signs off** before anything is sent.
 
-| Agent | Model | Tools |
-|---|---|---|
-| Coordinator | `claude-sonnet-5-5` | — |
-| Intel | `claude-haiku` | SBOM, OSV, KEV, EUVD, EPSS, fleet, incidents |
-| Investigator | `claude-sonnet-5-5` | code list / search / read |
-| Verifier | `claude-haiku` | OSV query / vuln |
-| Reporting | `claude-sonnet-5-5` | — |
-| Auditor | `claude-sonnet-5-5` | — |
-| Engine | — | VEX, decision table, clocks |
+## Tested on real code
 
-Prompts: `lib/agents/<id>/prompt.md` + `lib/agents/_shared-rules.md` via `loadAgentPrompt()`. Full contracts: [docs/agents.md](docs/agents.md).
+| Repository | Vulnerability | Result | AI cost |
+|---|---|---|---|
+| Log4Shell vulnerable app (Gradle) | CVE-2021-44228 | Affected → reportable | $0.31 |
+| Next.js 16 app | CVE-2025-55182 (React2Shell) | Affected → reportable | $0.22 |
+| Struts 2 app (Maven) | CVE-2017-5638 | Affected → reportable | $0.30 |
+| Spring PetClinic | Log4Shell | Not present → no false alarm | $0.03 |
+| Spring PetClinic "fixed" commit | Spring4Shell | Maven fixed, Gradle still vulnerable | $0.56 |
 
-**Investigator scope:** only releases with **E1 and E2** (`releasesNeedingInvestigator` in `lib/engine/vex-engine.ts`) — enforced by the engine, not by plan text alone. Empty `releaseIds` on a step means all scenario releases.
+Every run ended at *awaiting human approval* with a verified hash chain. Details: [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
-## Evidence levels
+## Works with
 
-| Level | Meaning |
+- Public GitHub repositories (up to 60 MB)
+- Maven, Gradle, npm (lockfile v1–v3), Python (`requirements*.txt`), Go (`go.mod`)
+- **Private repositories — coming soon** (read-only access through a GitHub App)
+
+## Built to run
+
+- **Stack:** Next.js 16 on Vercel · Neon Postgres · Vercel AI SDK with Claude models · Zod at every boundary
+- **184 automated tests**, no AI calls in tests · TypeScript strict
+- **Cost control:** free scan and drills; ~$0.30 per live investigation; a 24-hour result cache; per-visitor daily
+  limit, per-run cap and a total budget cap
+- **One agent step per request**, with a run lock, so it fits serverless time limits
+
+## Run locally
+
+1. Copy `.env.example` to `.env.local` and fill in `DATABASE_URL`, `LITELLM_BASE_URL`, `LITELLM_API_KEY`
+   (optional: `GITHUB_TOKEN`, `LIVE_MODE=on`, the spend caps).
+2. `npm install`
+3. `npm run db:migrate && npm run db:seed`
+4. `npm run dev` → http://localhost:3000
+
+Checks: `npm run typecheck && npm run lint && npm test`.
+Useful scripts (no AI): `npx tsx scripts/scan.ts <github-url>` (free exploited-CVE scan),
+`npx tsx scripts/intake-check.ts <github-url> <CVE>`. Live run (costs money): `npx tsx scripts/run.ts --repo <url> --cve <CVE>`.
+
+## Repository map
+
+| Path | What's inside |
 |---|---|
-| **E1** | Vulnerable component in release (SBOM + OSV) |
-| **E2** | Known exploitation (CVE-level; KEV; EUVD when reachable) |
-| **E3** | Code-level exposure (quoted `code.read`) |
-| **E4** | Product exploitation (SIMULATED incidents in demo) |
+| `lib/domain/` | Pure rules: CRA decision table, deadlines, VEX, guards, hash chain, CSAF |
+| `lib/agents/` | The six agents (prompts, schemas, tool loops) |
+| `lib/engine/` | Step engine, repo scan, run creation, exports |
+| `lib/tools/` | OSV, CISA KEV, EUVD, EPSS, repo intake (GitHub, manifests, deps.dev), code reading |
+| `app/`, `components/` | The web app |
+| `data/` | Fictional demo company, recorded drills |
+| `docs/` | Specification, progress log, presentation, design mockups |
 
-EPSS never satisfies E2.
+## Roadmap
 
-## Safety and budget
+Private repositories (GitHub App) · automatic 14-day final report · SBOM upload · continuous watch of the CISA list.
 
-| Control | Where |
-|---|---|
-| Replay default | `/replay/[scenario]`, no model calls |
-| `LIVE_MODE` | `lib/engine/spend.ts` — live runs 503 when off |
-| Live rate limits | `lib/infra/ratelimit.ts` |
-| Global spend cap | `SPEND_CAP_USD` vs gateway **`/key/info`** (`lib/engine/spend.ts`) |
-| Per-call output cap | `MAX_OUTPUT_TOKENS` = **4000** (`lib/infra/llm-core.ts`) |
-| Dev run script cap | `scripts/run.ts` stops at **$2** on gateway meter |
-| Hash chain | `lib/domain/hashchain.ts` |
+---
 
-Golden-run cost and production acceptance: **TBD** (see `docs/PROGRESS.md` for work-in-progress live runs).
-
-## Docs
-
-[architecture](docs/architecture.md) · [agents](docs/agents.md) · [decisions](docs/decisions.md) · [demo-script](docs/demo-script.md) · [BUILD_SPEC](docs/BUILD_SPEC.md) · [PROGRESS](docs/PROGRESS.md) · `/about`
+Nordwerk Heizsysteme GmbH, its fleet and incidents are **fictional** and labelled SIMULATED. Vulnerability data
+(OSV, CISA KEV, EPSS) is live and public. Reports are drafts, not legal advice.
